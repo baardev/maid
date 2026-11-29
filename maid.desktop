@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Maid
+Comment=Open a Markdown file in Maid
+Exec=/home/jw/src/Maid/maid.sh %f
+Icon=/home/jw/src/Maid/src-tauri/icons/icon.png
+StartupWMClass=com.tholonia.maid
+Terminal=false
+Categories=Office;TextEditor;
+MimeType=text/markdown;text/x-markdown;
+StartupNotify=true

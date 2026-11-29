@@ -1,0 +1,29 @@
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new().app_manifest(
+            tauri_build::AppManifest::new().commands(&[
+                "read_file",
+                "write_file",
+                "open_file_dialog",
+                "save_file_dialog",
+                "get_recent_files",
+                "push_recent_file",
+                "export_pdf",
+                "export_html",
+                "load_config",
+                "save_config",
+                "list_themes",
+                "read_theme",
+                "get_app_config",
+                "ai_run",
+                "set_window_title",
+                "restart_app",
+                "take_launch_file",
+                "write_clipboard",
+                "paste_clipboard_image",
+                "focus_window",
+            ]),
+        ),
+    )
+    .expect("failed to run tauri-build");
+}

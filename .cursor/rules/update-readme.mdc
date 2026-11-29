@@ -1,0 +1,22 @@
+---
+description: After a change, update README.md when the documented behavior changed
+alwaysApply: true
+---
+
+# Update the README with the change
+
+Help → Documentation opens `README.md`. After any change, check whether that file still describes the app.
+
+Update `README.md` in the same change when any of these are now wrong or missing:
+
+- A menu item, shortcut, or command
+- A config key, default, or file such as `config.yaml`, `.env`, or `.maid`
+- What an AI command does, which model it uses, or how primary, secondary, and local models are chosen
+- Export, paste, comments, spell check, or another behavior a reader would follow
+
+Leave `README.md` unchanged when the edit is internal only: a refactor, a private helper, or a comment that does not change what the app does.
+
+```markdown
+# Bad: add File → Export Book and stop
+# Good: add the command, then add it to the Menus section of README.md
+```

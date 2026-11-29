@@ -1,0 +1,178 @@
+/* Base text layout. Loaded under the selected theme, so a theme can still
+   replace a size or a margin. */
+
+/* Book stylesheets name Tahoma, Verdana, and Segoe, which this system does
+   not install. A renderer without them falls through to Arial, so the
+   heading and claim boxes render in Liberation Sans. Fontconfig answers the same
+   request with Noto Sans Thin for weights 100 and 200, which is the thin
+   text the desktop window shows. These faces map those names to the regular
+   face at every weight, so the type matches what the stylesheets intend. */
+@font-face {
+  font-family: Tahoma;
+  src: local('Liberation Sans'), local('Arial'), local('Helvetica');
+  font-weight: 100 900;
+}
+
+@font-face {
+  font-family: Verdana;
+  src: local('Liberation Sans'), local('Arial'), local('Helvetica');
+  font-weight: 100 900;
+}
+
+@font-face {
+  font-family: Segoe;
+  src: local('Liberation Sans'), local('Arial'), local('Helvetica');
+  font-weight: 100 900;
+}
+
+html {
+  font-size: 14px;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1.42857143;
+}
+
+#write {
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
+  padding-top: 36px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+  white-space: pre-wrap;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  page-break-after: avoid;
+  break-after: avoid-page;
+  page-break-inside: avoid;
+  orphans: 4;
+}
+
+h1 {
+  font-size: 2rem;
+}
+
+h2 {
+  font-size: 1.8rem;
+}
+
+h3 {
+  font-size: 1.6rem;
+}
+
+h4 {
+  font-size: 1.4rem;
+}
+
+h5 {
+  font-size: 1.2rem;
+}
+
+h6 {
+  font-size: 1rem;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+p {
+  line-height: inherit;
+  orphans: 4;
+}
+
+li p {
+  orphans: 1;
+}
+
+#write ol,
+#write ul {
+  position: relative;
+}
+
+#write li > figure:last-child {
+  margin-bottom: 0.5rem;
+}
+
+li {
+  margin: 0;
+  position: relative;
+}
+
+li div {
+  padding-top: 0;
+}
+
+li .mathjax-block,
+li p {
+  margin: 0.5rem 0;
+}
+
+blockquote {
+  margin: 1rem 0;
+}
+
+li blockquote {
+  margin: 1rem 0;
+}
+
+blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+blockquote > :first-child,
+li > :first-child {
+  margin-top: 0;
+}
+
+img {
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+img:not([height]) {
+  height: auto;
+}
+
+p > img:only-child {
+  display: block;
+  margin: auto;
+}
+
+#write pre {
+  white-space: pre-wrap;
+}
+
+code,
+pre,
+samp,
+tt {
+  font-family: "Lucida Console", Consolas, "Courier", monospace;
+}
+
+code {
+  text-align: left;
+  vertical-align: initial;
+}

@@ -1,0 +1,71 @@
+# Documentation and Code Style Guide
+
+This directory contains the source for an AI-assisted Markdown word processor. All code, comments, and written documentation in this directory must follow the standards below.
+
+## Purpose
+
+The codebase must serve as an example of good technical documentation. A new contributor should be able to understand any module by reading its code and comments, without outside explanation.
+
+## Writing Rules
+
+Apply these rules to all prose: comments, docstrings, READMEs, commit messages, changelogs, and user-facing strings.
+
+1. **Use a technical register.** Write for a developer audience. State facts, behavior, and constraints. Avoid conversational filler, marketing language, and opinion.
+2. **Be concise and clear.** Use the fewest words that fully convey the meaning. One idea per sentence. Remove words that add no information.
+3. **Do not use em dashes.** Use a period, comma, colon, semicolon, or parentheses instead. This rule has no exceptions.
+4. **Use active voice and present tense.** Write "Returns the parsed node," not "The parsed node will be returned."
+5. **Use consistent terminology.** Define a term once and use it the same way everywhere. Do not alternate between synonyms for the same concept (for example, "document," "file," and "note").
+6. **Prefer specifics over generalities.** Name the function, type, file, or value. Write "Throws `ParseError` if the input is empty," not "Handles errors appropriately."
+
+## Code Comments
+
+- Explain **why**, not **what**. The code shows what it does. Comments explain intent, constraints, and non-obvious decisions.
+- Do not restate the code. Delete comments such as `// increment i`.
+- Mark known limitations with `TODO:` or `FIXME:`, followed by a short description and, where useful, an issue reference.
+- Keep comments accurate. Update or remove a comment when the code it describes changes.
+
+## Docstrings and API Documentation
+
+Every public function, class, and module requires a docstring. Each docstring includes, in this order:
+
+1. A one-line summary in the imperative mood ("Render the document tree to HTML.").
+2. An optional paragraph describing behavior, side effects, or constraints.
+3. Parameters: name, type, and meaning.
+4. Return value: type and meaning.
+5. Errors or exceptions raised, and the conditions that raise them.
+6. An example, when usage is not obvious.
+
+## AI Feature Documentation
+
+Code that calls an AI model requires additional documentation:
+
+- **Prompt location:** Store prompts in dedicated files or constants, not inline strings. Document each prompt's purpose and expected output format.
+- **Inputs and outputs:** Document what content is sent to the model and what structure is expected in return.
+- **Failure handling:** Document behavior on timeout, rate limit, malformed response, and network failure.
+- **User data:** State clearly what user content leaves the device, and when.
+
+## READMEs
+
+Each top-level directory includes a `README.md` containing:
+
+1. **Overview:** What the directory contains, in one or two sentences.
+2. **Structure:** A short list of key files and their roles.
+3. **Usage:** How to build, run, or use the component.
+4. **Dependencies:** Required libraries, services, or configuration.
+
+Use Markdown headings, numbered lists for sequential steps, bulleted lists for unordered items, and fenced code blocks with language tags.
+
+## Commit Messages
+
+- Subject line: imperative mood, 50 characters or fewer, no trailing period ("Add live preview for tables").
+- Body (optional): wrap at 72 characters. Explain what changed and why.
+
+## Review Checklist
+
+Before finishing any change, confirm:
+
+- [ ] All new public APIs have complete docstrings.
+- [ ] Comments explain intent, not mechanics.
+- [ ] No em dashes appear anywhere in the change.
+- [ ] Terminology matches existing usage.
+- [ ] Affected READMEs are updated.

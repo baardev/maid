@@ -1,0 +1,597 @@
+/* Base styles — deliberately minimal and theme-agnostic.
+   Book themes target #write and descendants, so we mirror that DOM
+   contract: the editor root element carries id="write". */
+
+:root {
+  --maid-font: 'Source Serif 4', 'Georgia', serif;
+  --maid-ui-font: system-ui, sans-serif;
+  --maid-margin-left: 30px;
+  --maid-margin-right: 30px;
+  --maid-max-width: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #fff;
+  color: #222;
+}
+
+#app {
+  height: calc(100% - 28px);
+  overflow-y: auto;
+}
+
+#status-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0 0.85rem;
+  background: #f3f3f3;
+  border-top: 1px solid #d5d5d5;
+  color: #333;
+  font-family: var(--maid-ui-font);
+  font-size: 12px;
+  z-index: 30;
+}
+
+#status-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+#status-size {
+  margin-left: auto;
+}
+
+#status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+#status-dot.saved {
+  background: #2ea043;
+}
+
+#status-dot.unsaved {
+  background: #d1242f;
+}
+
+#write {
+  width: 100%;
+  max-width: var(--maid-max-width);
+  margin: 0;
+  padding: 3rem var(--maid-margin-right) 3rem var(--maid-margin-left);
+  font-family: var(--maid-font);
+  font-size: 1.05rem;
+  line-height: 1.7;
+  outline: none;
+  caret-color: #222;
+}
+
+#write .ProseMirror {
+  outline: none;
+}
+
+#write [data-type='html-block'] {
+  margin: 0.75em 0;
+}
+
+#write img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* The raw Markdown editor is a CodeMirror view inside #source. */
+#source {
+  display: none;
+  width: 100%;
+  max-width: var(--maid-max-width);
+  margin: 0;
+  padding: 3rem var(--maid-margin-right) 3rem var(--maid-margin-left);
+  box-sizing: border-box;
+  color: inherit;
+  font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', monospace;
+  font-size: calc(0.95rem * var(--maid-zoom, 1));
+}
+
+#app.source-mode {
+  background: #fafafa;
+}
+
+#app.source-mode #write {
+  display: none;
+}
+
+/* Source mode scales its text size and leaves CSS zoom off, so the editor's
+   click and cursor positions stay exact. */
+#app.source-mode {
+  zoom: 1 !important;
+}
+
+#app.source-mode #source {
+  display: block;
+}
+
+#source .cm-editor {
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+#source .cm-scroller {
+  font-family: inherit;
+  line-height: 1.6;
+  overflow: visible;
+}
+
+#source .cm-content {
+  padding: 0;
+  caret-color: currentcolor;
+}
+
+#source .cm-line {
+  padding: 0 0 0 0.5rem;
+}
+
+#source .cm-cursor {
+  border-left-color: currentcolor;
+}
+
+#source .cm-gutters {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  opacity: 0.45;
+}
+
+#source .cm-activeLine {
+  background: rgba(128, 128, 128, 0.14);
+}
+
+#source .cm-activeLineGutter {
+  background: rgba(128, 128, 128, 0.14);
+}
+
+#source .cm-selectionBackground,
+#source .cm-focused .cm-selectionBackground {
+  background: rgba(80, 140, 255, 0.35);
+}
+
+/* Source colors and heading sizes. H1 is the largest, H2 is smaller, and H3
+   through H6 share one size and differ by color. A theme can set any of these. */
+:root {
+  --sh-h1: #d6336c;
+  --sh-h2: #e8590c;
+  --sh-h3: #a67c00;
+  --sh-h4: #2b8a3e;
+  --sh-h5: #1971c2;
+  --sh-h6: #7048e8;
+  --sh-tag: #868e96;
+  --sh-code: #0b7285;
+  --sh-list: #0b7285;
+  --sh-quote: #5f6b76;
+  --sh-rule: #868e96;
+  --sh-size-h1: 1.9em;
+  --sh-size-h2: 1.45em;
+  --sh-size-h3: 1.15em;
+}
+
+#source .sh-h1,
+#source .sh-h2,
+#source .sh-h3,
+#source .sh-h4,
+#source .sh-h5,
+#source .sh-h6 {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+#source .sh-h1 { color: var(--sh-h1); font-size: var(--sh-size-h1); }
+#source .sh-h2 { color: var(--sh-h2); font-size: var(--sh-size-h2); }
+#source .sh-h3 { color: var(--sh-h3); font-size: var(--sh-size-h3); }
+#source .sh-h4 { color: var(--sh-h4); font-size: var(--sh-size-h3); }
+#source .sh-h5 { color: var(--sh-h5); font-size: var(--sh-size-h3); }
+#source .sh-h6 { color: var(--sh-h6); font-size: var(--sh-size-h3); }
+#source .sh-tag { color: var(--sh-tag); }
+#source .sh-code { color: var(--sh-code); }
+#source .sh-list { color: var(--sh-list); }
+#source .sh-quote { color: var(--sh-quote); }
+#source .sh-rule { color: var(--sh-rule); }
+
+#write h1,
+#write h2,
+#write h3,
+#write h4,
+#write h5,
+#write h6 {
+  font-family: var(--maid-ui-font);
+  line-height: 1.3;
+}
+
+/* A selected theme sets type, heading face, and picture rules. A print
+   stylesheet's body max-width (often !important) must not lock the window.
+   Page width stays with --maid-max-width, which is none unless configured. */
+html.maid-themed body {
+  width: 100%;
+  max-width: var(--maid-max-width) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+html.maid-themed #write {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-left: var(--maid-margin-left);
+  padding-right: var(--maid-margin-right);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  caret-color: currentcolor;
+}
+
+/* Source is the file, not the printed page. A theme's page width belongs to
+   the rendered view, so source fills the window. */
+html.maid-themed body:has(#app.source-mode) {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+html.maid-themed #write h1,
+html.maid-themed #write h2,
+html.maid-themed #write h3,
+html.maid-themed #write h4,
+html.maid-themed #write h5,
+html.maid-themed #write h6 {
+  font-family: inherit;
+  line-height: inherit;
+}
+
+html.maid-themed #write [data-type='html-block'] {
+  margin: 0;
+}
+
+#write table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+#write th,
+#write td {
+  border: 1px solid #ccc;
+  padding: 0.35rem 0.6rem;
+}
+
+#write pre {
+  background: #f6f6f6;
+  border-radius: 4px;
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+}
+
+#write code {
+  background: #f0f0f0;
+  border-radius: 3px;
+  padding: 0.1em 0.3em;
+}
+
+#write pre code {
+  background: none;
+  padding: 0;
+}
+
+#write mark {
+  background: #fff3a3;
+}
+
+#write .maid-comment {
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin: 0.9rem 0;
+  padding: 0.55rem 0.8rem;
+  background: #fff4b8;
+  border: 1px solid #b5b5b5;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgba(40, 32, 0, 0.08);
+  white-space: pre-wrap;
+  min-height: 2.6rem;
+}
+
+#write .maid-comment:has(> br:only-child)::before {
+  content: 'Comment';
+  color: #9a8450;
+  pointer-events: none;
+}
+
+body.maid-comments-off #write .maid-comment {
+  display: none;
+}
+
+#write .maid-spell-error {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #d94040;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+
+#spell-menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 160px;
+  max-width: 280px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+  font-family: var(--maid-ui-font);
+  font-size: 13px;
+}
+
+#spell-menu[hidden] {
+  display: none;
+}
+
+#spell-menu button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+#spell-menu button:hover {
+  background: #f0f0f0;
+}
+
+#spell-menu hr {
+  border: 0;
+  border-top: 1px solid #e0e0e0;
+  margin: 4px 0;
+}
+
+#spell-menu .spell-empty {
+  padding: 6px 10px;
+  color: #888;
+}
+
+#write u {
+  text-decoration: underline;
+}
+
+#write sup,
+#write sub {
+  font-size: 0.75em;
+}
+
+#find-bar {
+  position: fixed;
+  top: 8px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-family: var(--maid-ui-font);
+}
+
+#find-bar input {
+  width: 160px;
+  font: inherit;
+  padding: 4px 6px;
+}
+
+#find-status {
+  color: #666;
+  font-size: 12px;
+}
+
+#export-busy {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+#export-busy[hidden] {
+  display: none;
+}
+
+.export-busy-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: #fff;
+  color: #222;
+  border-radius: 8px;
+  font-family: var(--maid-ui-font);
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.export-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #d0d0d0;
+  border-top-color: #333;
+  border-radius: 50%;
+  animation: export-spin 0.7s linear infinite;
+}
+
+@keyframes export-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#ai-review,
+#ai-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-panel {
+  width: min(920px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 18px;
+  font-family: var(--maid-ui-font);
+}
+
+.ai-panel header,
+.ai-panel footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ai-panel header span {
+  margin-left: auto;
+  color: #666;
+  font-size: 13px;
+}
+
+.ai-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.ai-panel h2 {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+
+.ai-panel pre {
+  white-space: pre-wrap;
+  background: #f6f6f6;
+  border-radius: 4px;
+  padding: 8px;
+  min-height: 8rem;
+  max-height: 50vh;
+  overflow: auto;
+  font-size: 13px;
+}
+
+.ai-columns section {
+  position: relative;
+}
+
+/* Fills the space the Generated text will take, so the window keeps its size. */
+.ai-busy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 8rem;
+  padding: 8px;
+  border-radius: 4px;
+  background: #f6f6f6;
+  color: #444;
+  font-size: 14px;
+}
+
+.ai-busy[hidden] {
+  display: none;
+}
+
+.diff-add {
+  background: #e5f6e5;
+}
+
+.ai-panel footer {
+  justify-content: flex-end;
+}
+
+.ai-prompt-panel {
+  width: min(560px, calc(100vw - 48px));
+}
+
+.ai-prompt-panel p {
+  margin: 8px 0;
+  color: #666;
+  font-size: 13px;
+}
+
+.ai-prompt-panel textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 8px;
+  resize: vertical;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font: 14px/1.5 var(--maid-ui-font);
+}
+
+.ai-prompt-panel footer span {
+  margin-right: auto;
+  color: #666;
+  font-size: 13px;
+}
+
+/* KaTeX block display centering */
+#write .math-block {
+  text-align: center;
+  overflow-x: auto;
+}
+
+/* Verification harness output */
+#test-results {
+  position: fixed;
+  right: 0;
+  top: 0;
+  max-height: 100vh;
+  overflow: auto;
+  width: 640px;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  font: 12px/1.5 monospace;
+  background: #101418;
+  color: #cfe3cf;
+  z-index: 999;
+  white-space: pre-wrap;
+  border-left: 1px solid #333;
+}

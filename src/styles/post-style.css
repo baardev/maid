@@ -1,0 +1,34 @@
+/* Table styling. Loaded after the selected theme. */
+
+#write table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+  margin: 1.2em 0;
+}
+
+#write table th,
+#write table td {
+  border: 1px solid #d9d9d9;
+  padding: 6px 10px;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+#write table thead tr,
+#write table thead th {
+  background: #f2f2f2;
+}
+
+#write table tbody tr:nth-child(odd) {
+  background: #ffffff;
+}
+
+#write table tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+
+#write table sup.md-footnote {
+  font-size: 0.75em;
+  margin-left: 1px;
+}

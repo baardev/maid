@@ -1,0 +1,72 @@
+/* Dark blue page, light yellow text. */
+
+html,
+body,
+#app,
+#app.source-mode {
+  background: #0b1f3a;
+  color: #f6e7a1;
+}
+
+#write,
+#source {
+  color: #f6e7a1;
+  caret-color: #f6e7a1;
+}
+
+html.maid-themed #write,
+html.maid-themed #source {
+  padding-left: var(--maid-margin-left);
+  padding-right: var(--maid-margin-right);
+}
+
+/* Source view colors, lighter for the dark page. */
+:root {
+  --sh-h1: #ff8fab;
+  --sh-h2: #ffa94d;
+  --sh-h3: #ffd43b;
+  --sh-h4: #69db7c;
+  --sh-h5: #74c0fc;
+  --sh-h6: #b197fc;
+  --sh-tag: #8fa3bf;
+  --sh-code: #66d9e8;
+  --sh-list: #66d9e8;
+  --sh-quote: #a5b4c8;
+  --sh-rule: #8fa3bf;
+}
+
+#write a {
+  color: #ffe38a;
+}
+
+#write pre,
+#write code {
+  background: #132c52;
+  color: #f6e7a1;
+}
+
+#write th,
+#write td {
+  border-color: #3d5f8a;
+}
+
+#write ::selection,
+#source ::selection {
+  background: #f6e7a1;
+  color: #0b1f3a;
+}
+
+#source .cm-selectionBackground,
+#source .cm-focused .cm-selectionBackground {
+  background: rgba(246, 231, 161, 0.3);
+}
+
+#status-bar {
+  background: #08162b;
+  color: #f6e7a1;
+  border-top-color: #1d3d66;
+}
+
+img {
+  background: transparent;
+}

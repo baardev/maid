@@ -1,0 +1,30 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for the main Maid window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "allow-read-file",
+    "allow-write-file",
+    "allow-open-file-dialog",
+    "allow-save-file-dialog",
+    "allow-get-recent-files",
+    "allow-push-recent-file",
+    "allow-export-pdf",
+    "allow-export-html",
+    "allow-load-config",
+    "allow-save-config",
+    "allow-list-themes",
+    "allow-read-theme",
+    "allow-get-app-config",
+    "allow-ai-run",
+    "allow-set-window-title",
+    "allow-restart-app",
+    "allow-take-launch-file",
+    "allow-write-clipboard",
+    "allow-paste-clipboard-image",
+    "allow-focus-window"
+  ]
+}

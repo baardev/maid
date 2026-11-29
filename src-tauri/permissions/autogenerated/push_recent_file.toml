@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-push-recent-file"
+description = "Enables the push_recent_file command without any pre-configured scope."
+commands.allow = ["push_recent_file"]
+
+[[permission]]
+identifier = "deny-push-recent-file"
+description = "Denies the push_recent_file command without any pre-configured scope."
+commands.deny = ["push_recent_file"]
