@@ -15,6 +15,8 @@ fn main() {
                 "list_themes",
                 "read_theme",
                 "get_app_config",
+                "read_ai_log",
+                "read_vite_log",
                 "ai_run",
                 "set_window_title",
                 "restart_app",

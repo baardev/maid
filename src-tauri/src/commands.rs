@@ -56,6 +56,8 @@ pub struct PublicConfig {
     margin_left: String,
     margin_right: String,
     max_width: String,
+    /// Full path of `config.yaml`, shown in the settings window.
+    config_path: String,
 }
 
 fn path_from_dialog(file: Option<tauri_plugin_dialog::FilePath>) -> Option<String> {
@@ -434,16 +436,20 @@ fn shell_words(input: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
+/// The text of `config.yaml` as it is on disk now, so edits made in another
+/// program show up. The copy read at startup is the fallback.
 #[tauri::command]
 pub fn load_config(state: tauri::State<SharedState>) -> String {
-    state.lock().expect("state").config_yaml.clone()
+    fs::read_to_string(config::config_path())
+        .unwrap_or_else(|_| state.lock().expect("state").config_yaml.clone())
 }
 
+/// Save `config.yaml`. The text is checked first, so a typo is reported and
+/// the file on disk stays as it was.
 #[tauri::command]
 pub fn save_config(state: tauri::State<SharedState>, yaml: String) -> Result<(), String> {
-    let path = config::config_path();
-    fs::write(&path, &yaml).map_err(|e| e.to_string())?;
-    let parsed: config::Config = serde_yaml::from_str(&yaml).map_err(|e| e.to_string())?;
+    let parsed: config::Config = serde_yaml::from_str(&yaml).map_err(|e| format!("Not saved. {e}"))?;
+    fs::write(config::config_path(), &yaml).map_err(|e| e.to_string())?;
     let mut guard = state.lock().expect("state");
     guard.config = parsed;
     guard.config_yaml = yaml;
@@ -474,7 +480,69 @@ pub fn get_app_config(state: tauri::State<SharedState>) -> PublicConfig {
         margin_left: config::css_size(&guard.config.editor.margin_left, "30px"),
         margin_right: config::css_size(&guard.config.editor.margin_right, "30px"),
         max_width: config::css_size(&guard.config.editor.max_width, "none"),
+        config_path: config::config_path().display().to_string(),
     }
+}
+
+/// A log file as text, with the path it was read from.
+#[derive(serde::Serialize)]
+pub struct LogFile {
+    path: String,
+    text: String,
+}
+
+/// Read the AI log for the **View AI Log** window. A log that does not exist
+/// yet is an empty one. An empty `ai_log` setting means the log is off.
+#[tauri::command]
+pub fn read_ai_log(state: tauri::State<SharedState>) -> Result<LogFile, String> {
+    let setting = state.lock().expect("state").config.ai_log.trim().to_string();
+    if setting.is_empty() {
+        return Err("The AI log is turned off. Set ai_log in config.yaml to turn it on.".into());
+    }
+    let path = config::resolve_config_path(&setting);
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(err) => return Err(format!("read {}: {err}", path.display())),
+    };
+    Ok(LogFile { path: path.display().to_string(), text })
+}
+
+/// The most of the Vite log the window shows. A long-running dev server can
+/// write far more than a window can sensibly display.
+const VITE_LOG_TAIL_BYTES: usize = 256 * 1024;
+
+/// Read `.maid-vite.log` for the **View Vite Log** window. Only the end of a
+/// long log is returned. `maid.sh` keeps the file in the project folder, so
+/// Maid can find it only when it was started by `maid.sh`.
+#[tauri::command]
+pub fn read_vite_log() -> Result<LogFile, String> {
+    let Some(path) = config::vite_log_path() else {
+        return Err(
+            "Maid was not started with maid.sh, so it does not know where the Vite log is. \
+             The log is .maid-vite.log in the project folder."
+                .into(),
+        );
+    };
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(err) => return Err(format!("read {}: {err}", path.display())),
+    };
+    Ok(LogFile { path: path.display().to_string(), text: log_tail(&bytes, VITE_LOG_TAIL_BYTES) })
+}
+
+/// The last `limit` bytes of a log as text. A cut log starts at a whole line,
+/// with a note saying that the beginning was left out.
+fn log_tail(bytes: &[u8], limit: usize) -> String {
+    if bytes.len() <= limit {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    let mut rest = &bytes[bytes.len() - limit..];
+    if let Some(newline) = rest.iter().position(|&b| b == b'\n') {
+        rest = &rest[newline + 1..];
+    }
+    format!("[Earlier lines left out. Showing the last {} KB.]\n{}", limit / 1024, String::from_utf8_lossy(rest))
 }
 
 const OPENROUTER_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
@@ -537,7 +605,7 @@ fn run_ai(settings: AiSettings, request: AiRunRequest) -> AiRunResult {
             input_chars,
             usage: result.usage.as_ref(),
         };
-        if let Err(err) = ai_log::append(&config::expand_home(&log_path), &entry) {
+        if let Err(err) = ai_log::append(&config::resolve_config_path(&log_path), &entry) {
             eprintln!("[maid] could not write the AI log: {err}");
         }
     };
@@ -847,6 +915,22 @@ pub fn paste_clipboard_image(document_path: String) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_short_log_is_shown_whole() {
+        assert_eq!(super::log_tail(b"one\ntwo\n", 100), "one\ntwo\n");
+        assert_eq!(super::log_tail(b"", 100), "");
+    }
+
+    #[test]
+    fn a_long_log_is_cut_at_a_line_start_with_a_note() {
+        let log = "aaaa\nbbbb\ncccc\n";
+        let shown = super::log_tail(log.as_bytes(), 8);
+        assert!(shown.starts_with("[Earlier lines left out."));
+        assert!(shown.ends_with("\ncccc\n"));
+        assert!(!shown.contains("aaaa"));
+        assert!(!shown.contains("bbbb"));
+    }
+
     #[test]
     fn temp_folder_is_removed_when_dropped() {
         let first = super::TempDir::create("maid-test").unwrap();

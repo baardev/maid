@@ -6,6 +6,8 @@ import { refreshEditorImages, setDocumentDirectory } from '../editor/htmlRender'
 import { openFindReplace } from './findReplace'
 import { askForPrompt, CUSTOM_PROMPT_SUFFIX } from './aiPrompt'
 import { reviewAiEdit } from './aiReview'
+import { openConfigEditor } from './configEditor'
+import { showAiLog, showViteLog } from './logViews'
 import { installStatusBar, visibleText, type StatusBar } from './statusBar'
 import { onZoom, zoomBy } from './zoom'
 import postStyle from '../styles/post-style.css?inline'
@@ -33,6 +35,7 @@ export async function startSession(bridge: HostBridge, maidEditor: MaidEditor): 
     marginLeft: '30px',
     marginRight: '30px',
     maxWidth: 'none',
+    configPath: '',
   }
   try {
     config = await bridge.getAppConfig()
@@ -175,8 +178,23 @@ class Session {
       return
     }
     if (action.id === 'help-restart') {
-      if (!this.confirmDiscard()) return
-      await this.bridge.restart(this.path)
+      await this.restart()
+      return
+    }
+    if (action.id === 'file-edit-config') {
+      await openConfigEditor({
+        bridge: this.bridge,
+        path: config.configPath,
+        restart: () => this.restart(),
+      })
+      return
+    }
+    if (action.id === 'file-ai-log') {
+      showAiLog(await this.bridge.readAiLog())
+      return
+    }
+    if (action.id === 'file-vite-log') {
+      showViteLog(await this.bridge.readViteLog())
       return
     }
     if (action.id === 'view-spell-check') {
@@ -243,6 +261,13 @@ class Session {
       return
     }
     runEditorCommand(this.maidEditor, action.id)
+  }
+
+  /** Restart Maid, reopening the current file. False when the user keeps working. */
+  private async restart(): Promise<boolean> {
+    if (!this.confirmDiscard()) return false
+    await this.bridge.restart(this.path)
+    return true
   }
 
   private confirmDiscard(): boolean {

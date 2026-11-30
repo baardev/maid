@@ -194,7 +194,21 @@ pub struct AiCommand {
 }
 
 fn default_ai_log() -> String {
-    "~/.config/Maid/ai_log.csv".into()
+    "ai_log.csv".into()
+}
+
+/// Resolve a path from `config.yaml`: `~` is the home directory, and a path
+/// with no folder in front of it is read from the config folder.
+pub fn resolve_config_path(path: &str) -> PathBuf {
+    resolve_in(&config_dir(), &expand_home(path))
+}
+
+fn resolve_in(dir: &Path, path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        dir.join(path)
+    }
 }
 
 /// Replace a leading `~` with the home directory.
@@ -207,7 +221,7 @@ pub fn expand_home(path: &str) -> PathBuf {
 }
 
 fn default_theme_dir() -> String {
-    "/home/jw/books/tholonia/Styles".into()
+    String::new()
 }
 fn default_pandoc() -> String {
     "pandoc".into()
@@ -298,7 +312,8 @@ fn default_ai_commands() -> Vec<AiCommand> {
 }
 
 const DEFAULT_YAML: &str = r#"# Maid settings. Restart the app after editing this file.
-theme_dir: /home/jw/books/tholonia/Styles
+# Folder of extra .css themes. Leave it empty to use only the bundled themes.
+theme_dir: ""
 default_theme: ""
 # Page edges. Lengths use CSS units such as in, cm, px, or rem.
 # Leave max_width empty so the page grows with the window.
@@ -350,7 +365,7 @@ export:
 #
 # Inexpensive short edits (grammar, spelling, small rewrites)
 # anthropic/claude-haiku-5.5   0.10 / 0.50  $
-# The API key goes in ~/.config/Maid/.env:
+# The API key goes in a file named .env in the same folder as this file:
 #   OPENROUTER_API_KEY=your-key
 openrouter:
   api_key_env: OPENROUTER_API_KEY
@@ -363,8 +378,9 @@ openrouter:
 # Ollama. Every other model uses OpenRouter. Ollama is expected to be running.
 localmodels: []
 # Every AI call adds a row to this CSV file: time, command, model, prompt,
-# status, token counts, and cost in USD. Set it to "" to turn the log off.
-ai_log: ~/.config/Maid/ai_log.csv
+# status, token counts, and cost in USD. A name with no folder is kept beside
+# this file. Set it to "" to turn the log off.
+ai_log: ai_log.csv
 ai_commands:
   - id: spell
     label: Spell and Grammar Check
@@ -405,15 +421,32 @@ ai_commands:
       in a code fence or add any explanation.
 "#;
 
+/// Name of the variable that moves Maid's settings to another folder.
+const CONFIG_DIR_VAR: &str = "MAID_CONFIG_DIR";
+
+/// The folder that holds `config.yaml`, `.env`, the AI log, and the recent-files
+/// list. `MAID_CONFIG_DIR` names it, which `maid.sh` sets to the project's
+/// `config` folder. Without it the folder is `~/.config/Maid`.
+pub fn config_dir() -> PathBuf {
+    folder_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref())
+        .unwrap_or_else(|| base_dir().config_dir().join("Maid"))
+}
+
+/// The folder named by the variable's value, or none when it is unset or blank.
+fn folder_from(value: Option<&str>) -> Option<PathBuf> {
+    let value = value.map(str::trim).filter(|value| !value.is_empty())?;
+    Some(expand_home(value))
+}
+
 pub fn config_path() -> PathBuf {
-    base_dir().config_dir().join("Maid").join("config.yaml")
+    config_dir().join("config.yaml")
 }
 
 pub fn env_file_path() -> PathBuf {
-    base_dir().config_dir().join("Maid").join(".env")
+    config_dir().join(".env")
 }
 
-/// Load `~/.config/Maid/.env` into the process environment.
+/// Load the `.env` file from the config folder into the process environment.
 /// A variable that is already set is left unchanged.
 pub fn load_env_file() {
     let Ok(text) = fs::read_to_string(env_file_path()) else {
@@ -458,8 +491,23 @@ fn unquote(value: &str) -> String {
     value.to_string()
 }
 
+/// Where the recent-files list is kept. It joins the other files when
+/// `MAID_CONFIG_DIR` is set, and otherwise uses `~/.local/share/Maid`.
 pub fn data_dir() -> PathBuf {
-    base_dir().data_dir().join("Maid")
+    folder_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref())
+        .unwrap_or_else(|| base_dir().data_dir().join("Maid"))
+}
+
+/// The log `maid.sh --dev` keeps for the Vite dev server. It sits in the project
+/// folder, one level above the config folder, so it is known only when
+/// `MAID_CONFIG_DIR` is set.
+pub fn vite_log_path() -> Option<PathBuf> {
+    vite_log_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref())
+}
+
+fn vite_log_from(value: Option<&str>) -> Option<PathBuf> {
+    let folder = folder_from(value)?;
+    Some(folder.parent()?.join(".maid-vite.log"))
 }
 
 fn base_dir() -> directories::BaseDirs {
@@ -484,7 +532,16 @@ pub fn load_config() -> Result<(Config, String), String> {
 }
 
 /// Color themes shipped with Maid. A file of the same name in `theme_dir` wins.
+/// When the config folder sits in the project, the `themes` folder beside it
+/// is used, so a moved project still finds its themes. Otherwise the folder
+/// recorded at build time is used.
 pub fn bundled_theme_dir() -> PathBuf {
+    if let Some(dir) = folder_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref()) {
+        let beside = dir.join("..").join("themes");
+        if beside.is_dir() {
+            return beside;
+        }
+    }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../themes")
 }
 
@@ -527,6 +584,9 @@ pub fn list_theme_names(theme_dir: &str) -> Vec<String> {
 }
 
 fn theme_file_in(dir: &str, name: &str) -> Option<PathBuf> {
+    if dir.trim().is_empty() {
+        return None;
+    }
     let direct = Path::new(dir).join(name);
     if direct.is_file() {
         return Some(direct);
@@ -568,6 +628,47 @@ pub fn load_recent() -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{ai_menu_label, model_cost_marks};
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn config_folder_comes_from_the_variable_when_it_is_set() {
+        assert_eq!(super::folder_from(Some("/srv/maid/config")), Some(PathBuf::from("/srv/maid/config")));
+        assert_eq!(super::folder_from(Some("  /srv/maid/config \n")), Some(PathBuf::from("/srv/maid/config")));
+        assert_eq!(super::folder_from(Some("")), None);
+        assert_eq!(super::folder_from(Some("   ")), None);
+        assert_eq!(super::folder_from(None), None);
+    }
+
+    #[test]
+    fn the_vite_log_is_in_the_project_folder_above_the_config_folder() {
+        assert_eq!(
+            super::vite_log_from(Some("/srv/maid/config")),
+            Some(PathBuf::from("/srv/maid/.maid-vite.log"))
+        );
+        assert_eq!(super::vite_log_from(None), None);
+        assert_eq!(super::vite_log_from(Some("")), None);
+    }
+
+    #[test]
+    fn a_bare_file_name_is_kept_in_the_config_folder() {
+        let dir = Path::new("/srv/maid/config");
+        assert_eq!(super::resolve_in(dir, Path::new("ai_log.csv")), PathBuf::from("/srv/maid/config/ai_log.csv"));
+        assert_eq!(super::resolve_in(dir, Path::new("/var/log/ai.csv")), PathBuf::from("/var/log/ai.csv"));
+    }
+
+    #[test]
+    fn an_empty_theme_folder_finds_nothing() {
+        assert_eq!(super::theme_file_in("", "night.css"), None);
+    }
+
+    #[test]
+    fn the_example_config_matches_the_default_config() {
+        assert_eq!(
+            super::DEFAULT_YAML,
+            include_str!("../../config/config.example.yaml"),
+            "config/config.example.yaml must equal DEFAULT_YAML"
+        );
+    }
 
     #[test]
     fn menu_label_drops_provider_and_marks_cost() {

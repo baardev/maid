@@ -7,3 +7,20 @@ src-tauri/gen/
 # Scratch files
 x
 files.txt
+
+# Secrets: never commit an environment file, anywhere in the project
+.env
+.env.*
+**/.env
+**/.env.*
+*.env
+
+# Local settings, the API key, and the AI log live in config/
+config/*
+!config/config.example.yaml
+
+# Only the two themes that ship with Maid are committed. Your own stylesheets
+# and templates in themes/ stay on this computer.
+themes/*
+!themes/night.css
+!themes/parchment.css

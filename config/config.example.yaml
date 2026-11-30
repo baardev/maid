@@ -1,0 +1,108 @@
+# Maid settings. Restart the app after editing this file.
+# Folder of extra .css themes. Leave it empty to use only the bundled themes.
+theme_dir: ""
+default_theme: ""
+# Page edges. Lengths use CSS units such as in, cm, px, or rem.
+# Leave max_width empty so the page grows with the window.
+editor:
+  margin_left: 30px
+  margin_right: 30px
+  max_width: ""
+pandoc: pandoc
+weasyprint: weasyprint
+pdf:
+  page_size: A4
+  margin: 2cm
+# Tokens: {pandoc} {weasyprint} {input} {output} {html} {page_css}
+# {theme_css} {theme_css_arg} {page_size} {margin}
+# HTML export runs export.html. PDF runs export.html into a temp file, then export.pdf.
+export:
+  html: "{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout -t html5 --standalone --embed-resources --mathml --css {page_css} {theme_css_arg} -o {output} {input}"
+  pdf: "{weasyprint} {html} {output}"
+# Paste one of these ids into default_primary_model, default_secondary_model,
+# or a command's model field.
+# Prices are USD per 1M tokens, input / output, checked 2026-11-28.
+# GPT: OpenAI standard, short context. Claude and Qwen: OpenRouter.
+# GLM: Z.ai list price.
+# Cost marks follow output price: $ under 1, $$ under 8, $$$ under 16, $$$$ at 16 and above.
+#
+# GPT
+# openai/gpt-6.2-astra       8.00 / 40.00  $$$$
+# openai/gpt-6.2-sol         2.00 / 10.00  $$$
+# openai/gpt-6.1-sol         2.00 / 10.00  $$$
+# openai/gpt-6.1-terra       1.00 /  5.00  $$
+# openai/gpt-6-luna          0.10 /  0.50  $
+#
+# Claude
+# anthropic/claude-opus-5.5    4.00 / 20.00  $$$$
+# anthropic/claude-opus-5      5.00 / 25.00  $$$$
+# anthropic/claude-sonnet-5.5  2.00 / 10.00  $$$
+# anthropic/claude-sonnet-5    2.00 / 10.00  $$$
+# anthropic/claude-haiku-5.5   0.10 /  0.50  $
+#
+# GLM
+# z-ai/glm-5.3            1.40 / 4.40  $$
+# z-ai/glm-5.2            1.40 / 4.40  $$
+# z-ai/glm-5.1            1.40 / 4.40  $$
+# z-ai/glm-5              1.00 / 3.20  $$
+# z-ai/glm-5.3-flash      0.15 / 0.50  $
+#
+# Qwen flagship
+# qwen/qwen4-max          1.43 / 4.28  $$
+#
+# Inexpensive short edits (grammar, spelling, small rewrites)
+# anthropic/claude-haiku-5.5   0.10 / 0.50  $
+# The API key goes in a file named .env in the same folder as this file:
+#   OPENROUTER_API_KEY=your-key
+openrouter:
+  api_key_env: OPENROUTER_API_KEY
+  default_primary_model: openai/gpt-4o-mini
+  default_secondary_model: anthropic/claude-haiku-5.5
+# A command uses default_primary_model unless it sets model to another id.
+# If that call fails, Maid tries default_secondary_model.
+# A name listed under localmodels runs on Ollama at http://127.0.0.1:11434.
+# When a command's model is one of those names, Maid sends that command to
+# Ollama. Every other model uses OpenRouter. Ollama is expected to be running.
+localmodels: []
+# Every AI call adds a row to this CSV file: time, command, model, prompt,
+# status, token counts, and cost in USD. A name with no folder is kept beside
+# this file. Set it to "" to turn the log off.
+ai_log: ai_log.csv
+ai_commands:
+  - id: spell
+    label: Spell and Grammar Check
+    model: anthropic/claude-haiku-5.5
+    prompt: >
+      Correct spelling, grammar, and punctuation while preserving the original
+      meaning and writing style. Return only the corrected text.
+  - id: clarity
+    label: Improve Clarity
+    model: anthropic/claude-sonnet-5.5
+    prompt: >
+      Rewrite the selected text to improve clarity and readability.
+      Preserve the meaning. Return only the rewritten text.
+  - id: concise
+    label: Make Concise
+    model: openai/gpt-6.2-sol
+    prompt: >
+      Reduce unnecessary wording while preserving all essential information.
+      Return only the rewritten text.
+  - id: academic
+    label: Academic Rewrite
+    model: anthropic/claude-opus-5.5
+    prompt: >
+      Rewrite the selected text using a formal academic writing style.
+      Preserve the meaning. Return only the rewritten text.
+  - id: spanish
+    label: Translate to Spanish
+    model: anthropic/claude-sonnet-5.5
+    prompt: >
+      Translate the selected text into Spanish. Return only the translation.
+  - id: htmltable
+    label: Convert Table to HTML
+    model: openai/gpt-6.2-sol
+    prompt: >
+      Convert this Markdown table into one HTML table. Keep every cell's text,
+      links, emphasis, and alignment. Put the header row in thead and the
+      remaining rows in tbody. Return only the table element. Do not wrap it
+      in a code fence or add any explanation.

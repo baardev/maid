@@ -88,6 +88,8 @@ pub fn run() {
             commands::list_themes,
             commands::read_theme,
             commands::get_app_config,
+            commands::read_ai_log,
+            commands::read_vite_log,
             commands::ai_run,
             commands::set_window_title,
             commands::restart_app,

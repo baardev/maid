@@ -321,8 +321,12 @@ fn build(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
     let save_as = item(app, "file-save-as", "Save As…", Some("CmdOrCtrl+Shift+S"))?;
     let export_html = item(app, "file-export-html", "Export to HTML…", None)?;
     let export_pdf = item(app, "file-export-pdf", "Export to PDF…", None)?;
+    let edit_config = item(app, "file-edit-config", "Edit config.yaml…", None)?;
+    let ai_log = item(app, "file-ai-log", "View AI Log…", None)?;
+    let vite_log = item(app, "file-vite-log", "View Vite Log…", None)?;
     let sep = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let sep2 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
+    let sep3 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let quit = PredefinedMenuItem::quit(app, Some("Exit")).map_err(|e| e.to_string())?;
     let file = Submenu::with_items(
         app,
@@ -339,6 +343,10 @@ fn build(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
             &export_html,
             &export_pdf,
             &sep2,
+            &edit_config,
+            &ai_log,
+            &vite_log,
+            &sep3,
             &quit,
         ],
     )

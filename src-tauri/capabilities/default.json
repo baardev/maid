@@ -19,6 +19,8 @@
     "allow-list-themes",
     "allow-read-theme",
     "allow-get-app-config",
+    "allow-read-ai-log",
+    "allow-read-vite-log",
     "allow-ai-run",
     "allow-set-window-title",
     "allow-restart-app",

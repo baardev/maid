@@ -70,11 +70,21 @@ You can then use **Open With → Maid** in your file manager, or set Maid as the
 
 ## Configuration
 
-On first launch, Maid writes `~/.config/Maid/config.yaml`. Restart Maid after editing it.
+### The config folder
+
+Maid keeps its settings in one folder: `config.yaml`, the `.env` file with your API key, the AI log `ai_log.csv`, and the recent-files list `recent.json`.
+
+- **Started with `maid.sh`:** the folder is `config/` inside the project. Copy the project to another machine and the settings go with it.
+- **Started any other way:** the folder is `~/.config/Maid`, and the recent-files list is in `~/.local/share/Maid`.
+- **Another folder:** set `MAID_CONFIG_DIR` to its path before you start Maid, for example `MAID_CONFIG_DIR=~/maid-settings ./maid.sh`.
+
+On first launch, Maid writes a default `config.yaml` in that folder. `config/config.example.yaml` in the project is a copy of that default, so you can see the settings without running Maid. Restart Maid after editing `config.yaml`. **File → Edit config.yaml…** opens the file inside Maid and can save and restart in one step.
+
+Git ignores everything in `config/` except `config.example.yaml`, and it ignores every file named `.env` anywhere in the project, so your key and your AI log are never committed. Do not remove those rules from `.gitignore`.
 
 ### OpenRouter key
 
-Put the OpenRouter API key in `~/.config/Maid/.env`, in the same folder as `config.yaml`. Maid loads this file at startup; restart Maid after adding or changing the key.
+Put the OpenRouter API key in a file named `.env` in the [config folder](#the-config-folder), beside `config.yaml`. With `maid.sh` that is `config/.env`. Maid loads this file at startup; restart Maid after adding or changing the key.
 
 ```text
 OPENROUTER_API_KEY=your-key
@@ -84,7 +94,7 @@ Quotes around the key are allowed, and a line may start with `export`. If the pr
 
 | Key                                  | Purpose                                                                                                           |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `theme_dir`                          | Folder of extra `.css` themes. A file here with the same name as a bundled theme is the one Maid loads           |
+| `theme_dir`                          | Folder of extra `.css` themes. Empty by default, which loads only the bundled themes. A file here with the same name as a bundled theme is the one Maid loads |
 | `default_theme`                      | Theme file name (or stem) applied at startup, such as `night.css`                                                 |
 | `editor.margin_left`                 | Space between the left edge of the window and the text. Default `30px`                                          |
 | `editor.margin_right`                | Space between the text and the right edge of the window. Default `30px`                                         |
@@ -93,13 +103,13 @@ Quotes around the key are allowed, and a line may start with `export`. If the pr
 | `pdf.page_size` / `pdf.margin`       | Written into a temporary `@page` stylesheet as `{page_size}` and `{margin}`                                       |
 | `export.html`                        | Command that converts the document to HTML                                                                        |
 | `export.pdf`                         | Command that converts that HTML to PDF                                                                            |
-| `openrouter.api_key_env`             | Name of the variable in `~/.config/Maid/.env` that holds the OpenRouter API key; defaults to `OPENROUTER_API_KEY` |
+| `openrouter.api_key_env`             | Name of the variable in the `.env` file that holds the OpenRouter API key; defaults to `OPENROUTER_API_KEY` |
 | `openrouter.default_primary_model`   | Model used by any AI command that does not set its own                                                            |
 | `openrouter.default_secondary_model` | Model tried when the primary model call fails                                                                     |
 | `ai_commands`                        | Menu commands. Each command's `model:` overrides `default_primary_model`. See [AI commands](#ai-commands)         |
-| `ai_log`                             | CSV file that records every AI call. Default `~/.config/Maid/ai_log.csv`; an empty value turns the log off. See [AI log](#ai-log) |
+| `ai_log`                             | CSV file that records every AI call. Default `ai_log.csv`, kept in the config folder; a name with no folder is kept there, and an empty value turns the log off. See [AI log](#ai-log) |
 
-Recent files are stored in `~/.local/share/Maid/recent.json`.
+Recent files are stored in `recent.json` in the config folder (`~/.local/share/Maid/recent.json` when `MAID_CONFIG_DIR` is not set).
 
 ## Features
 
@@ -119,7 +129,7 @@ The window opens with a white background and black text. Stylesheets load in thi
 
 1. `/home/jw/src/Maid/src/styles/base.css` is Maid's frame: the status bar, the source editor, the side margins, and the export spinner.
 2. `/home/jw/src/Maid/src/styles/setup-style.css` is the base text layout: a 14px root, the heading sizes, and the space around paragraphs, headings, lists, pictures, and code. It also maps the font names `Tahoma`, `Verdana`, and `Segoe` to Liberation Sans (or Arial) at every weight. Book stylesheets name those fonts, and without the mapping the desktop window draws weights 100 and 200 in Noto Sans Thin, which is thinner than the stylesheets intend.
-3. The selected theme. **Theme** lists `night.css` and `parchment.css` from `/home/jw/src/Maid/themes/`, then every `.css` file in the `theme_dir` folder. The shipped `theme_dir` is `/home/jw/books/tholonia/Styles`. When both folders contain the same file name, Maid loads the copy in `theme_dir`. The theme sets the type, the heading face, and the picture size. The page still follows `editor.max_width` and the side margins, so a print stylesheet's column width does not lock the window. Source mode uses the full window between those margins.
+3. The selected theme. **Theme** lists every `.css` file in the project's `themes/` folder (`night.css` and `parchment.css` ship there, and you can add your own), then every `.css` file in the `theme_dir` folder. The shipped `theme_dir` is empty, so the `themes/` folder alone supplies the list until you set it. When both folders contain the same file name, Maid loads the copy in `theme_dir`. The theme sets the type, the heading face, and the picture size. The page still follows `editor.max_width` and the side margins, so a print stylesheet's column width does not lock the window. Source mode uses the full window between those margins.
 4. `/home/jw/src/Maid/src/styles/post-style.css` restyles tables: hairline borders, cell padding, a gray header, and faint row striping. It stays in effect on top of the theme.
 
 | Theme | Background | Text |
@@ -133,7 +143,7 @@ Choosing a theme replaces the one already applied. With no theme selected, the s
 
 | Menu          | Highlights                                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **File**      | New, New Window, Open, Open Recent, Save, Save As, Export to HTML, Export to PDF                                                     |
+| **File**      | New, New Window, Open, Open Recent, Save, Save As, Export to HTML, Export to PDF, Edit config.yaml…, View AI Log…, View Vite Log…, Exit |
 | **Edit**      | Undo/Redo, clipboard, Select All, Find and Replace, Markdown Source                                                                  |
 | **Paragraph** | Headings, lists, quote, comment, code/math blocks, table, indent                                                                     |
 | **Format**    | Bold, italic, underline, strike, highlight, super/subscript, inline code/LaTeX, link                                                 |
@@ -176,6 +186,12 @@ These shortcuts are built into Maid. On macOS, Command replaces Ctrl.
 
 **File → Open** has a type list: Markdown, HTML, or all files.
 
+Three **File** commands open a window over the editor, without leaving the document. `Esc` closes each of them.
+
+* **Edit config.yaml…** shows your settings file as text, with its full path at the top right. **Save** checks the YAML first. If it is not valid, the window shows the reason in red and leaves the file as it was. **Save and Restart** saves and then restarts Maid so the change takes effect, asking first if the document has unsaved changes. `Ctrl+S` saves. **Close** asks before it discards edits you did not save. Maid reads `config.yaml` only at startup, so a saved change applies after a restart.
+* **View AI Log…** shows the [AI log](#ai-log) as a table, newest call first. A line above the table gives the number of calls, how many failed, and the total cost. Times appear in your time zone. The query and error columns are cut to three lines, and a click on a row shows all of its text. If `ai_log` is set to `""`, a message says the log is off. An empty log shows a message instead of a table.
+* **View Vite Log…** shows the end of `.maid-vite.log`, the file where `./maid.sh --dev` records the Vite dev server's output. It shows at most the last 256 KB and starts at the newest line. Maid finds the file only when it was started with `maid.sh`, because the script tells Maid where the project folder is. A normal (release) start does not write this log, so the window says it is empty.
+
 The status bar along the bottom shows whether the file is saved, the word and character counts, the window width and height in inches, and the zoom percentage. Counts use the Markdown text in both the visual editor and source mode, and both use the same word rule, so the two editors report the same number for the same file: whitespace and ASCII punctuation (except `-`, `.`, and `/`) separate words, an apostrophe keeps a contraction as one word, each CJK character or hexagram symbol is one word, and HTML tags in the text count as words. The character count is the length of the Markdown text. An inch here is 96 pixels, so the default 30px margin is 0.3125 in. The size updates when the window is resized. Zoom starts at 100%.
 
 ### AI commands
@@ -210,11 +226,11 @@ A name listed under `localmodels` runs on the local Ollama server at `http://127
 
 The table lists the recommended model for each task. In `config.yaml` that id is the commented `#model:` line under the command.
 
-In the **AI** menu, each command's label shows the model it will actually call, without the provider, followed by a cost mark based on the output price per million tokens. One dollar sign means under 1, two means under 8, three means under 16, and four means 16 and above. A command with its `#model:` line still commented shows the primary model. Restart Maid after editing `~/.config/Maid/config.yaml`.
+In the **AI** menu, each command's label shows the model it will actually call, without the provider, followed by a cost mark based on the output price per million tokens. One dollar sign means under 1, two means under 8, three means under 16, and four means 16 and above. A command with its `#model:` line still commented shows the primary model. Restart Maid after editing `config.yaml`.
 
 ### AI log
 
-Maid appends one row to a CSV file each time it calls a model. The file is `~/.config/Maid/ai_log.csv` unless `ai_log` in `config.yaml` names another path, and `ai_log: ""` turns the log off. Maid creates the file and its folder on the first call and writes the header row first. A write error is printed to the terminal and does not stop the AI command.
+Maid appends one row to a CSV file each time it calls a model. The file is `ai_log.csv` in the [config folder](#the-config-folder) unless `ai_log` in `config.yaml` names another path, and `ai_log: ""` turns the log off. Maid creates the file and its folder on the first call and writes the header row first. A write error is printed to the terminal and does not stop the AI command. **File → View AI Log…** shows the file as a table.
 
 A command that falls back to `default_secondary_model` writes two rows, one for each model it called. A call that fails writes a row too, with `status` set to `error`.
 
@@ -257,7 +273,7 @@ The built-in commands are:
 {weasyprint} {html} {output}
 ```
 
-To use different tools, replace either line in `~/.config/Maid/config.yaml` and restart Maid. Quote any paths that contain spaces.
+To use different tools, replace either line in `config.yaml` and restart Maid. Quote any paths that contain spaces.
 
 | Token                       | Replaced with                                                           |
 | --------------------------- | ----------------------------------------------------------------------- |
@@ -280,12 +296,13 @@ Dictionaries live under `public/dicts/` as Hunspell `.aff`/`.dic` pairs (`en_US`
 
 ```
 Maid/
+├── config/              # Your settings, API key, AI log (private; only the example is in Git)
 ├── dist/                # Built interface (generated)
 ├── node_modules/        # JavaScript dependencies (generated)
 ├── public/              # Files copied into the app as they are
 ├── src/                 # The editor and interface (TypeScript)
 ├── src-tauri/           # The desktop program (Rust) and its build files
-├── themes/              # Themes that ship with Maid
+├── themes/              # night.css, parchment.css, and any CSS themes of your own
 ├── maid.sh              # Desktop / CLI launcher
 ├── maid.desktop         # FreeDesktop application entry
 ├── START_DEV            # Runs the development version
@@ -294,18 +311,19 @@ Maid/
 
 | Folder | What it contains |
 | ------ | ---------------- |
+| `config/` | Your settings: `config.yaml`, the `.env` file with the API key, `ai_log.csv`, and `recent.json`. Git ignores all of it except `config.example.yaml`, a copy of the default settings. See [The config folder](#the-config-folder). |
 | `dist/` | The interface after `npm run build`: one bundled script, the style sheet, the fonts, and a copy of `public/`. `npm run tauri build` puts this folder inside the release program, so the release version needs no Vite server. Git ignores it, and Maid rebuilds it each time you build the release version. You can delete it. |
 | `node_modules/` | The JavaScript packages that `npm install` downloads from `package.json`: Milkdown, CodeMirror, KaTeX, Vite, TypeScript, and the Tauri command-line tool. Git ignores it. Run `npm install` to restore it. |
 | `public/` | Files that Vite copies into the app unchanged. It holds `dicts/`, the Hunspell `.aff` and `.dic` dictionaries for spell check (`en_US` and `es_ES`). |
 | `src/` | The editor and the interface. `main.ts` starts the app. See the list below. |
 | `src-tauri/` | The desktop program: Rust code for the menus, files, export, AI calls, and the AI log, plus the Tauri settings. See the list below. |
-| `themes/` | `night.css` and `parchment.css`, the themes that ship with Maid. They appear in the **Theme** menu next to the files from `theme_dir`. |
+| `themes/` | `night.css` and `parchment.css`, the themes that ship with Maid, plus any other `.css` file you put there. Every `.css` file appears in the **Theme** menu, next to the files from `theme_dir`. Git tracks only the two shipped themes, so your own stylesheets and templates here stay on your computer. |
 
 Inside `src/`:
 
 | Folder | What it contains |
 | ------ | ---------------- |
-| `app/` | The parts of the interface around the editor: the controller that handles menu commands, the AI review and Custom… prompt windows, find and replace, the status bar, and zoom. |
+| `app/` | The parts of the interface around the editor: the controller that handles menu commands, the AI review and Custom… prompt windows, the config editor and the AI log and Vite log windows, find and replace, the status bar, and zoom. |
 | `bridge/` | The only code that talks to the desktop program. `tauriBridge.ts` calls Rust, and `testBridge.ts` stands in for it when the editor runs in an ordinary browser. |
 | `editor/` | The Milkdown editor, the CodeMirror source view, comments, inline marks, blank-line handling, HTML rendering, and the spell checker. |
 | `styles/` | `base.css`, `setup-style.css`, and `post-style.css`. See [Themes](#themes) for how they load. |

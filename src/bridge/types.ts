@@ -64,6 +64,14 @@ export interface AppConfig {
   marginRight: string
   /** CSS length that caps the page. `none` lets the page grow with the window. */
   maxWidth: string
+  /** Full path of `config.yaml`, shown in the settings window. */
+  configPath: string
+}
+
+/** A log file as the host read it. `text` is empty when nothing is logged yet. */
+export interface LogFile {
+  path: string
+  text: string
 }
 
 /** Payload emitted by the desktop menu. The editor never sees the host API. */
@@ -98,6 +106,7 @@ export interface HostBridge {
   // -- Configuration --------------------------------------------------------
   /** Load the YAML config as raw text; frontend parses/validates it. */
   loadConfig(): Promise<string | null>
+  /** Check and save the YAML. Rejects with a readable message when it is not valid. */
   saveConfig(yaml: string): Promise<void>
   listThemes(): Promise<string[]>
   readTheme(name: string): Promise<string>
@@ -124,4 +133,11 @@ export interface HostBridge {
 
   // -- AI -------------------------------------------------------------------
   aiRun(request: AiRunRequest): Promise<AiRunResult>
+  /** The AI log as CSV text. Rejects with a message when the log is turned off. */
+  readAiLog(): Promise<LogFile>
+  /**
+   * The end of `.maid-vite.log`, the dev server's log. Rejects with a message
+   * when Maid was not started by `maid.sh`.
+   */
+  readViteLog(): Promise<LogFile>
 }

@@ -4,6 +4,9 @@ import { TextSelection } from '@milkdown/kit/prose/state'
 import { replaceAll } from '@milkdown/kit/utils'
 import { undo } from '@milkdown/kit/prose/history'
 import { generateLargeDoc } from './largeDoc'
+import { parseCsv } from '../app/csv'
+import { buildAiLogTable } from '../app/logViews'
+import { TestBridge } from '../bridge/testBridge'
 
 export interface TestResult {
   name: string
@@ -201,6 +204,37 @@ export async function runVerificationSuite(maidEditor: MaidEditor): Promise<Test
       detail: `${(mem.usedJSHeapSize / 1048576).toFixed(1)} MB JS heap with large doc loaded`,
     })
   }
+
+  // -- 9. CSV reader and AI log table ----------------------------------------
+  const csvRows = parseCsv('a,"b, c","say ""hi""\nnext line",\r\n\r\nx,,"",y\n')
+  const csvOk =
+    csvRows.length === 2 &&
+    csvRows[0].length === 4 &&
+    csvRows[0][1] === 'b, c' &&
+    csvRows[0][2] === 'say "hi"\nnext line' &&
+    csvRows[0][3] === '' &&
+    csvRows[1].join('|') === 'x|||y'
+  const logText = (await new TestBridge().readAiLog()).text
+  const logTable = buildAiLogTable(logText)
+  const logRows = logTable.querySelectorAll('tbody tr')
+  const firstTime = logRows[0]?.querySelector('td')?.textContent ?? ''
+  const chips = [...logTable.querySelectorAll('.chip')].map((c) => c.textContent)
+  // The time is shown in the local zone, so it may fall on the 29th or the 30th.
+  const newestFirst = /^2026-11-(29|30) /.test(firstTime) && logRows[0]?.textContent?.includes('Translate to Spanish')
+  const multiLineKept = (logRows[2]?.querySelector('.log-long')?.textContent ?? '').includes('\n\n')
+  const summary = logTable.querySelector('.log-summary')?.textContent ?? ''
+  record({
+    name: 'csv-and-ai-log-table',
+    ok:
+      csvOk &&
+      logRows.length === 3 &&
+      newestFirst === true &&
+      multiLineKept &&
+      chips.join(',') === 'error,ok,ok' &&
+      summary.startsWith('3 calls · 1 failed') &&
+      buildAiLogTable('timestamp_utc,command\n').textContent!.includes('empty'),
+    detail: `csv quoting ${csvOk ? 'ok' : 'WRONG'}; ${logRows.length} rows, newest first=${newestFirst}, chips=${chips.join('/')}; "${summary}"`,
+  })
 
   // Restore a small doc so the app is left usable.
   maidEditor.setMarkdown('# Maid\n\nListo para editar.')

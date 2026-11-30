@@ -458,7 +458,9 @@ body.maid-comments-off #write .maid-comment {
 }
 
 #ai-review,
-#ai-prompt {
+#ai-prompt,
+#maid-viewer,
+#config-editor {
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -567,6 +569,186 @@ body.maid-comments-off #write .maid-comment {
 }
 
 .ai-prompt-panel footer span {
+  margin-right: auto;
+  color: #666;
+  font-size: 13px;
+}
+
+/* File → View AI Log, View Vite Log, and Edit config.yaml */
+.viewer-panel,
+.config-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(1180px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* The settings editor always fills the window, so there is room to edit. */
+.config-panel {
+  width: min(860px, calc(100vw - 48px));
+  height: calc(100vh - 48px);
+}
+
+.viewer-panel header strong,
+.config-panel header strong {
+  font-size: 15px;
+}
+
+#viewer-note,
+#config-path {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.viewer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  outline: none;
+}
+
+.viewer-message {
+  margin: 0;
+  padding: 24px;
+  color: #666;
+  font-size: 14px;
+}
+
+.viewer-log {
+  margin: 0;
+  padding: 10px 12px;
+  font: 12px/1.5 var(--maid-code-font, monospace);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.log-summary {
+  position: sticky;
+  left: 0;
+  margin: 0;
+  padding: 8px 12px;
+  color: #555;
+  font-size: 13px;
+  background: #fafafa;
+  border-bottom: 1px solid #ddd;
+}
+
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.log-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 10px;
+  text-align: left;
+  white-space: nowrap;
+  background: #f0f0f0;
+  border-bottom: 2px solid #ccc;
+}
+
+.log-table td {
+  padding: 6px 10px;
+  vertical-align: top;
+  border-bottom: 1px solid #eee;
+}
+
+.log-table tbody tr {
+  cursor: pointer;
+}
+
+.log-table tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+
+.log-table tbody tr:hover {
+  background: #eef5ff;
+}
+
+.log-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.log-table .nowrap {
+  white-space: nowrap;
+}
+
+.log-table .muted {
+  color: #aaa;
+}
+
+.log-long {
+  max-width: 34ch;
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.log-table tr.expanded .log-long {
+  display: block;
+  max-width: 60ch;
+  overflow: visible;
+}
+
+.chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chip-ok {
+  color: #176b2c;
+  background: #e1f5e6;
+}
+
+.chip-error {
+  color: #a11a1a;
+  background: #fde4e4;
+}
+
+.config-panel textarea {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  resize: none;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font: 13px/1.5 var(--maid-code-font, monospace);
+  tab-size: 2;
+}
+
+#config-status {
+  min-height: 1.4em;
+  margin: 0;
+  color: #176b2c;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+#config-status.config-error {
+  color: #a11a1a;
+}
+
+.config-panel footer span {
   margin-right: auto;
   color: #666;
   font-size: 13px;

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type {
+  LogFile,
   AppConfig,
   HostBridge,
   AiRunRequest,
@@ -110,5 +111,13 @@ export class TauriBridge implements HostBridge {
 
   async aiRun(request: AiRunRequest): Promise<AiRunResult> {
     return invoke<AiRunResult>('ai_run', { request })
+  }
+
+  readAiLog(): Promise<LogFile> {
+    return invoke<LogFile>('read_ai_log')
+  }
+
+  readViteLog(): Promise<LogFile> {
+    return invoke<LogFile>('read_vite_log')
   }
 }

@@ -14,10 +14,18 @@
 # If Maid is already running and this launch names a file, the path is
 # handed to that window. A launch with no file, or with --new, opens
 # another window.
+#
+# Settings are read from ./config (config.yaml, .env, ai_log.csv) unless
+# MAID_CONFIG_DIR names another folder.
 
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Settings, the API key (.env), the AI log, and the recent-files list live in
+# the project's config folder. Set MAID_CONFIG_DIR yourself to use another one.
+export MAID_CONFIG_DIR="${MAID_CONFIG_DIR:-$root/config}"
+
 release="$root/src-tauri/target/release/maid"
 dev_url="http://127.0.0.1:5173"
 vite_log="$root/.maid-vite.log"
