@@ -25,10 +25,14 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    let themes = config::list_theme_names(&cfg.theme_dir);
-    let active_theme = themes.iter().find(|name| {
-        *name == &cfg.default_theme || name.trim_end_matches(".css") == cfg.default_theme
-    }).cloned();
+    let themes = config::theme_groups(&config::theme_dirs(&cfg.theme_dir));
+    let active_theme = themes
+        .iter()
+        .flatten()
+        .find(|name| {
+            *name == &cfg.default_theme || name.trim_end_matches(".css") == cfg.default_theme
+        })
+        .cloned();
     let (launch_file, launch_error) = match launch::from_args(std::env::args()) {
         Ok(path) => (path, None),
         Err(err) => (None, Some(err)),
@@ -45,6 +49,7 @@ pub fn run() {
         spell_enabled: true,
         maid_prompt_enabled: false,
         comments_visible: true,
+        auto_reload: false,
     });
 
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
@@ -83,6 +88,8 @@ pub fn run() {
             commands::push_recent_file,
             commands::export_pdf,
             commands::export_html,
+            commands::export_docx,
+            commands::export_odt,
             commands::load_config,
             commands::save_config,
             commands::list_themes,

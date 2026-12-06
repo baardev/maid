@@ -1,5 +1,8 @@
 # Maid settings. Restart the app after editing this file.
-# Folder of extra .css themes. Leave it empty to use only the bundled themes.
+# Folders of extra .css themes, separated by ; or , . Empty loads only the
+# bundled themes. A name with no leading folder is read from this config
+# folder, and ~ is the home directory. A file in an earlier folder wins over
+# a file of the same name in a later one.
 theme_dir: ""
 default_theme: ""
 # Page edges. Lengths use CSS units such as in, cm, px, or rem.
@@ -14,11 +17,14 @@ pdf:
   page_size: A4
   margin: 2cm
 # Tokens: {pandoc} {weasyprint} {input} {output} {html} {page_css}
-# {theme_css} {theme_css_arg} {page_size} {margin}
+# {theme_css} {theme_css_arg} {page_size} {margin} {resource_path}
 # HTML export runs export.html. PDF runs export.html into a temp file, then export.pdf.
+# Word export runs export.docx. ODT export runs export.odt.
 export:
   html: "{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout -t html5 --standalone --embed-resources --mathml --css {page_css} {theme_css_arg} -o {output} {input}"
   pdf: "{weasyprint} {html} {output}"
+  docx: "{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout --resource-path={resource_path} -t docx -o {output} {input}"
+  odt: "{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout --resource-path={resource_path} -t odt -o {output} {input}"
 # Paste one of these ids into default_primary_model, default_secondary_model,
 # or a command's model field.
 # Prices are USD per 1M tokens, input / output, checked 2026-11-28.

@@ -39,7 +39,7 @@ export class TauriBridge implements HostBridge {
 
   async saveFileDialog(
     defaultName: string,
-    kind: 'markdown' | 'pdf' | 'html' = 'markdown',
+    kind: 'markdown' | 'pdf' | 'html' | 'docx' | 'odt' = 'markdown',
     directory?: string,
   ): Promise<string | null> {
     return invoke<string | null>('save_file_dialog', { defaultName, kind, directory })
@@ -59,6 +59,14 @@ export class TauriBridge implements HostBridge {
 
   async exportHtml(markdown: string, options: PdfExportOptions): Promise<void> {
     await invoke('export_html', { markdown, options })
+  }
+
+  async exportDocx(markdown: string, options: PdfExportOptions): Promise<void> {
+    await invoke('export_docx', { markdown, options })
+  }
+
+  async exportOdt(markdown: string, options: PdfExportOptions): Promise<void> {
+    await invoke('export_odt', { markdown, options })
   }
 
   async loadConfig(): Promise<string | null> {

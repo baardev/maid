@@ -48,7 +48,7 @@ npm run tauri dev
 
 Development builds are large. The `src-tauri/target` folder can reach several gigabytes. Run `cargo clean` in `src-tauri` to remove it.
 
-You can also run the release binary yourself:
+You can also run the release binary yourself. It finds the project's `config/` folder by walking up from the binary, so you do not need `maid.sh` for local settings:
 
 ```bash
 npm run tauri build
@@ -72,15 +72,37 @@ You can then use **Open With → Maid** in your file manager, or set Maid as the
 
 ### The config folder
 
-Maid keeps its settings in one folder: `config.yaml`, the `.env` file with your API key, the AI log `ai_log.csv`, and the recent-files list `recent.json`.
+Maid keeps its settings in one folder named `config/` (not a Linux `~/.config` path): `config.yaml`, the `.env` file with your API key, the AI log `ai_log.csv`, and the recent-files list `recent.json`. That folder is chosen in this order:
 
-- **Started with `maid.sh`:** the folder is `config/` inside the project. Copy the project to another machine and the settings go with it.
-- **Started any other way:** the folder is `~/.config/Maid`, and the recent-files list is in `~/.local/share/Maid`.
-- **Another folder:** set `MAID_CONFIG_DIR` to its path before you start Maid, for example `MAID_CONFIG_DIR=~/maid-settings ./maid.sh`.
+1. **`MAID_CONFIG_DIR`**, when set. `maid.sh` always sets this to the project's `config/` folder (the folder that contains `maid.sh`, not the directory you were in when you typed the command).
+2. **A `config/` folder found by walking up from the Maid binary.** So a release binary at `src-tauri/target/release/maid` still finds the project's `config/`, even if you start the binary yourself.
+3. **`config/` next to the binary itself**, created on first use, only when the binary is not under a project tree.
+
+Maid never falls back to `~/.config/Maid` or `~/.local/share/Maid`. Copy the whole project folder (including `config/` and `themes/`) and the settings go with it. Where you are when you launch Maid does not matter; Maid never uses the current working directory to find its settings.
+
+To use a settings folder somewhere else, set the variable yourself:
+
+```bash
+MAID_CONFIG_DIR=~/maid-settings ./maid.sh
+```
 
 On first launch, Maid writes a default `config.yaml` in that folder. `config/config.example.yaml` in the project is a copy of that default, so you can see the settings without running Maid. Restart Maid after editing `config.yaml`. **File → Edit config.yaml…** opens the file inside Maid and can save and restart in one step.
 
 Git ignores everything in `config/` except `config.example.yaml`, and it ignores every file named `.env` anywhere in the project, so your key and your AI log are never committed. Do not remove those rules from `.gitignore`.
+
+### Moving the project
+
+The portable unit is the project folder itself: `maid.sh`, `config/`, `themes/`, and the built binary under `src-tauri/target/release/`. Put that whole folder anywhere (for example under `~/bin/Maid`) and start it with:
+
+```bash
+~/bin/Maid/maid.sh
+# or
+~/bin/Maid/src-tauri/target/release/maid
+```
+
+`maid.sh` finds its own directory with a path relative to the script file, so you can call it from any working directory. A symlink to `maid.sh` from elsewhere is fine only if the symlink stays inside a tree that still has `config/` nearby, or if you set `MAID_CONFIG_DIR` yourself — the script resolves the symlink's location, not the project's, unless you point it at the real file.
+
+The desktop file (`maid.desktop`) calls `maid.sh` by absolute path; update that path if you move the folder.
 
 ### OpenRouter key
 
@@ -94,7 +116,7 @@ Quotes around the key are allowed, and a line may start with `export`. If the pr
 
 | Key                                  | Purpose                                                                                                           |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `theme_dir`                          | Folder of extra `.css` themes. Empty by default, which loads only the bundled themes. A file here with the same name as a bundled theme is the one Maid loads |
+| `theme_dir`                          | Folders of extra `.css` themes, separated by `;` or `,`, such as `../themes;/home/jw/books/tholonia/Styles`. Empty by default, which loads only the bundled themes. A name with no leading folder is read from the config folder, and `~` is the home directory. A file in an earlier folder wins over a file of the same name in a later one |
 | `default_theme`                      | Theme file name (or stem) applied at startup, such as `night.css`                                                 |
 | `editor.margin_left`                 | Space between the left edge of the window and the text. Default `30px`                                          |
 | `editor.margin_right`                | Space between the text and the right edge of the window. Default `30px`                                         |
@@ -103,13 +125,15 @@ Quotes around the key are allowed, and a line may start with `export`. If the pr
 | `pdf.page_size` / `pdf.margin`       | Written into a temporary `@page` stylesheet as `{page_size}` and `{margin}`                                       |
 | `export.html`                        | Command that converts the document to HTML                                                                        |
 | `export.pdf`                         | Command that converts that HTML to PDF                                                                            |
+| `export.docx`                        | Command that converts the document to a Word `.docx` file                                                         |
+| `export.odt`                         | Command that converts the document to an OpenDocument `.odt` file                                                 |
 | `openrouter.api_key_env`             | Name of the variable in the `.env` file that holds the OpenRouter API key; defaults to `OPENROUTER_API_KEY` |
 | `openrouter.default_primary_model`   | Model used by any AI command that does not set its own                                                            |
 | `openrouter.default_secondary_model` | Model tried when the primary model call fails                                                                     |
 | `ai_commands`                        | Menu commands. Each command's `model:` overrides `default_primary_model`. See [AI commands](#ai-commands)         |
 | `ai_log`                             | CSV file that records every AI call. Default `ai_log.csv`, kept in the config folder; a name with no folder is kept there, and an empty value turns the log off. See [AI log](#ai-log) |
 
-Recent files are stored in `recent.json` in the config folder (`~/.local/share/Maid/recent.json` when `MAID_CONFIG_DIR` is not set).
+Recent files are stored in `recent.json` in the [config folder](#the-config-folder).
 
 ## Features
 
@@ -120,8 +144,9 @@ Recent files are stored in `recent.json` in the config folder (`~/.local/share/M
 * Find and replace (`Ctrl+F`)
 * Theme CSS, loaded in the order described under [Themes](#themes)
 * AI rewriting of the selection or the whole document (via OpenRouter)
-* Export to HTML or PDF; both commands are templates in `config.yaml`
+* Export to HTML, PDF, Word (`.docx`), or OpenDocument (`.odt`). Each command is a template in `config.yaml`
 * A file opened while Maid is running loads into the current window; launching Maid with no file opens a new window
+* **File → Auto-Reload** replaces the open document whenever that file changes on disk. It is off until checked. Turning it on watches the file from that moment, and a later change — including one made while the document has unsaved edits — loads the file as it is on disk. Saving from Maid is not treated as a change. With no file open, the check waits until one is opened or saved
 
 ## Themes
 
@@ -129,7 +154,7 @@ The window opens with a white background and black text. Stylesheets load in thi
 
 1. `/home/jw/src/Maid/src/styles/base.css` is Maid's frame: the status bar, the source editor, the side margins, and the export spinner.
 2. `/home/jw/src/Maid/src/styles/setup-style.css` is the base text layout: a 14px root, the heading sizes, and the space around paragraphs, headings, lists, pictures, and code. It also maps the font names `Tahoma`, `Verdana`, and `Segoe` to Liberation Sans (or Arial) at every weight. Book stylesheets name those fonts, and without the mapping the desktop window draws weights 100 and 200 in Noto Sans Thin, which is thinner than the stylesheets intend.
-3. The selected theme. **Theme** lists every `.css` file in the project's `themes/` folder (`night.css` and `parchment.css` ship there, and you can add your own), then every `.css` file in the `theme_dir` folder. The shipped `theme_dir` is empty, so the `themes/` folder alone supplies the list until you set it. When both folders contain the same file name, Maid loads the copy in `theme_dir`. The theme sets the type, the heading face, and the picture size. The page still follows `editor.max_width` and the side margins, so a print stylesheet's column width does not lock the window. Source mode uses the full window between those margins.
+3. The selected theme. **Theme** lists every `.css` file in each `theme_dir` folder, in the order the folders are listed, with a separator between folders in the menu, then the `.css` files of the project's `themes/` folder (`night.css` and `parchment.css` ship there, and you can add your own) as the last group. The shipped `theme_dir` is empty, so the `themes/` folder alone supplies the list until you set it. When folders contain the same file name, Maid loads the copy from the earlier folder. The theme sets the type, the heading face, and the picture size. The page still follows `editor.max_width` and the side margins, so a print stylesheet's column width does not lock the window. Source mode uses the full window between those margins.
 4. `/home/jw/src/Maid/src/styles/post-style.css` restyles tables: hairline borders, cell padding, a gray header, and faint row striping. It stays in effect on top of the theme.
 
 | Theme | Background | Text |
@@ -143,12 +168,12 @@ Choosing a theme replaces the one already applied. With no theme selected, the s
 
 | Menu          | Highlights                                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **File**      | New, New Window, Open, Open Recent, Save, Save As, Export to HTML, Export to PDF, Edit config.yaml…, View AI Log…, View Vite Log…, Exit |
+| **File**      | New, New Window, Open, Open Recent, Save, Save As, Auto-Reload, Export to HTML, Export to PDF, Export to Word, Export to ODT, Edit config.yaml…, View AI Log…, View Vite Log…, Exit |
 | **Edit**      | Undo/Redo, clipboard, Select All, Find and Replace, Markdown Source                                                                  |
 | **Paragraph** | Headings, lists, quote, comment, code/math blocks, table, indent                                                                     |
 | **Format**    | Bold, italic, underline, strike, highlight, super/subscript, inline code/LaTeX, link                                                 |
 | **View**      | Zoom In / Zoom Out, Spell Check, Comments                                                                                            |
-| **Theme**     | Bundled color themes, then any CSS themes from `theme_dir`                                                                           |
+| **Theme**     | Every CSS theme, in folder order: each `theme_dir` folder first, then the bundled `themes/` folder, with a separator between folders |
 | **AI**        | **Custom…** (type your own prompt), the rewrite commands, then **Include .maid file**. Each command's label shows its model name and a cost mark of one to four dollar signs |
 | **Help**      | Documentation, Restart, About                                                                                                        |
 
@@ -190,7 +215,7 @@ Three **File** commands open a window over the editor, without leaving the docum
 
 * **Edit config.yaml…** shows your settings file as text, with its full path at the top right. **Save** checks the YAML first. If it is not valid, the window shows the reason in red and leaves the file as it was. **Save and Restart** saves and then restarts Maid so the change takes effect, asking first if the document has unsaved changes. `Ctrl+S` saves. **Close** asks before it discards edits you did not save. Maid reads `config.yaml` only at startup, so a saved change applies after a restart.
 * **View AI Log…** shows the [AI log](#ai-log) as a table, newest call first. A line above the table gives the number of calls, how many failed, and the total cost. Times appear in your time zone. The query and error columns are cut to three lines, and a click on a row shows all of its text. If `ai_log` is set to `""`, a message says the log is off. An empty log shows a message instead of a table.
-* **View Vite Log…** shows the end of `.maid-vite.log`, the file where `./maid.sh --dev` records the Vite dev server's output. It shows at most the last 256 KB and starts at the newest line. Maid finds the file only when it was started with `maid.sh`, because the script tells Maid where the project folder is. A normal (release) start does not write this log, so the window says it is empty.
+* **View Vite Log…** shows the end of `.maid-vite.log`, the file where `./maid.sh --dev` records the Vite dev server's output. It shows at most the last 256 KB and starts at the newest line. Maid looks for it next to the project's `config/` folder. A normal (release) start does not write this log, so the window says it is empty.
 
 The status bar along the bottom shows whether the file is saved, the word and character counts, the window width and height in inches, and the zoom percentage. Counts use the Markdown text in both the visual editor and source mode, and both use the same word rule, so the two editors report the same number for the same file: whitespace and ASCII punctuation (except `-`, `.`, and `/`) separate words, an apostrophe keeps a contraction as one word, each CJK character or hexagram symbol is one word, and HTML tags in the text count as words. The character count is the length of the Markdown text. An inch here is 96 pixels, so the default 30px margin is 0.3125 in. The size updates when the window is resized. Zoom starts at 100%.
 
@@ -264,13 +289,15 @@ Place that file at `books/tholonia/.maid`, and every Markdown file under `books/
 
 ### Export
 
-**File → Export to HTML** and **File → Export to PDF** open a save dialog for the folder and file name. HTML export runs `export.html` and embeds the theme selected in the **Theme** menu (or `default_theme` if no theme is selected). PDF export runs that HTML step into a temporary file, then runs `export.pdf`. While the file is being written, a spinner stays on the page and the editor keeps responding. A message then names the saved file. If the export fails, the message shows the error. Canceling the dialog leaves the document unchanged.
+**File → Export to HTML**, **File → Export to PDF**, **File → Export to Word**, and **File → Export to ODT** open a save dialog for the folder and file name. HTML export runs `export.html` and embeds the theme selected in the **Theme** menu (or `default_theme` if no theme is selected). PDF export runs that HTML step into a temporary file, then runs `export.pdf`. Word export runs `export.docx` and writes a `.docx` file. ODT export runs `export.odt` and writes an OpenDocument `.odt` file. Word and ODT do not use the theme or the page stylesheet. Pandoc looks for pictures in the open document's folder. While the file is being written, a spinner stays on the page and the editor keeps responding. A message then names the saved file. If the export fails, the message shows the error. Canceling the dialog leaves the document unchanged.
 
 The built-in commands are:
 
 ```text
 {pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout -t html5 --standalone --embed-resources --mathml --css {page_css} {theme_css_arg} -o {output} {input}
 {weasyprint} {html} {output}
+{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout --resource-path={resource_path} -t docx -o {output} {input}
+{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout --resource-path={resource_path} -t odt -o {output} {input}
 ```
 
 To use different tools, replace either line in `config.yaml` and restart Maid. Quote any paths that contain spaces.
@@ -285,6 +312,7 @@ To use different tools, replace either line in `config.yaml` and restart Maid. Q
 | `{theme_css}`               | Path to the active theme, or empty                                      |
 | `{theme_css_arg}`           | `--css <theme>` when a theme is active, otherwise nothing               |
 | `{page_size}` / `{margin}`  | Values from `pdf.page_size` and `pdf.margin`                            |
+| `{resource_path}`           | Folder of the open document, where Pandoc looks for pictures            |
 
 ### Spell check
 

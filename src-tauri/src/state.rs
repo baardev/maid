@@ -7,7 +7,8 @@ pub struct AppState {
     pub config: Config,
     pub config_yaml: String,
     pub recent: Vec<PathBuf>,
-    pub themes: Vec<String>,
+    /// Theme file names grouped by folder, in `theme_dir` order, bundled themes last.
+    pub themes: Vec<Vec<String>>,
     pub active_theme: Option<String>,
     /// File passed on the command line, waiting for the editor to start.
     pub launch_file: Option<PathBuf>,
@@ -20,6 +21,8 @@ pub struct AppState {
     pub maid_prompt_enabled: bool,
     /// View → Comments. When false, comment boxes are hidden.
     pub comments_visible: bool,
+    /// File → Auto-Reload. When set, a change to the open file on disk replaces the document.
+    pub auto_reload: bool,
 }
 
 pub type SharedState = Mutex<AppState>;

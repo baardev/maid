@@ -24,3 +24,9 @@ config/*
 themes/*
 !themes/night.css
 !themes/parchment.css
+
+
+dist
+files.txt
+node_modules
+x

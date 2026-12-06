@@ -10,6 +10,8 @@ fn main() {
                 "push_recent_file",
                 "export_pdf",
                 "export_html",
+                "export_docx",
+                "export_odt",
                 "load_config",
                 "save_config",
                 "list_themes",

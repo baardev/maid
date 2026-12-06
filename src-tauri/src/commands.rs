@@ -19,6 +19,9 @@ pub struct PdfExportOptions {
     theme: Option<String>,
     page_size: Option<String>,
     margin: Option<String>,
+    /// Directory of the open document. Pandoc searches it for pictures.
+    #[serde(default)]
+    base_dir: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -121,6 +124,8 @@ pub async fn save_file_dialog(
     let (title, label, extensions): (&str, &str, &[&str]) = match kind.as_deref() {
         Some("pdf") => ("Export PDF", "PDF", &["pdf"]),
         Some("html") => ("Export HTML", "HTML", &["html", "htm"]),
+        Some("docx") => ("Export Word", "Word", &["docx"]),
+        Some("odt") => ("Export ODT", "ODT", &["odt"]),
         _ => ("Save Markdown", "Markdown", &["md", "markdown"]),
     };
     let mut dialog = app
@@ -176,7 +181,7 @@ pub async fn export_pdf(
     options: PdfExportOptions,
 ) -> Result<(), String> {
     let settings = export_settings(&state, &options);
-    run_export(settings, markdown, true).await
+    run_export(settings, markdown, ExportTarget::Pdf).await
 }
 
 #[tauri::command]
@@ -186,19 +191,50 @@ pub async fn export_html(
     options: PdfExportOptions,
 ) -> Result<(), String> {
     let settings = export_settings(&state, &options);
-    run_export(settings, markdown, false).await
+    run_export(settings, markdown, ExportTarget::Html).await
+}
+
+#[tauri::command]
+pub async fn export_docx(
+    state: tauri::State<'_, SharedState>,
+    markdown: String,
+    options: PdfExportOptions,
+) -> Result<(), String> {
+    let settings = export_settings(&state, &options);
+    run_export(settings, markdown, ExportTarget::Docx).await
+}
+
+#[tauri::command]
+pub async fn export_odt(
+    state: tauri::State<'_, SharedState>,
+    markdown: String,
+    options: PdfExportOptions,
+) -> Result<(), String> {
+    let settings = export_settings(&state, &options);
+    run_export(settings, markdown, ExportTarget::Odt).await
+}
+
+#[derive(Clone, Copy)]
+enum ExportTarget {
+    Html,
+    Pdf,
+    Docx,
+    Odt,
 }
 
 struct ExportSettings {
     html_cmd: String,
     pdf_cmd: String,
+    docx_cmd: String,
+    odt_cmd: String,
     pandoc: String,
     weasyprint: String,
-    theme_dir: String,
+    theme_dirs: Vec<PathBuf>,
     theme_name: Option<String>,
     page_size: String,
     margin: String,
     output_path: String,
+    base_dir: Option<String>,
 }
 
 fn export_settings(state: &SharedState, options: &PdfExportOptions) -> ExportSettings {
@@ -216,9 +252,11 @@ fn export_settings(state: &SharedState, options: &PdfExportOptions) -> ExportSet
     ExportSettings {
         html_cmd: guard.config.export.html.clone(),
         pdf_cmd: guard.config.export.pdf.clone(),
+        docx_cmd: guard.config.export.docx.clone(),
+        odt_cmd: guard.config.export.odt.clone(),
         pandoc: guard.config.pandoc.clone(),
         weasyprint: guard.config.weasyprint.clone(),
-        theme_dir: guard.config.theme_dir.clone(),
+        theme_dirs: config::theme_dirs(&guard.config.theme_dir),
         theme_name,
         page_size: options
             .page_size
@@ -229,13 +267,14 @@ fn export_settings(state: &SharedState, options: &PdfExportOptions) -> ExportSet
             .clone()
             .unwrap_or_else(|| guard.config.pdf.margin.clone()),
         output_path: options.output_path.clone(),
+        base_dir: options.base_dir.clone().filter(|dir| !dir.trim().is_empty()),
     }
 }
 
 /// Pandoc and WeasyPrint block until they exit. Run them off the window thread
 /// so the editor can paint the spinner and keep taking input.
-async fn run_export(settings: ExportSettings, markdown: String, pdf: bool) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || export_document(settings, markdown, pdf))
+async fn run_export(settings: ExportSettings, markdown: String, target: ExportTarget) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || export_document(settings, markdown, target))
         .await
         .map_err(|err| format!("export task stopped: {err}"))?
 }
@@ -264,30 +303,57 @@ impl Drop for TempDir {
     }
 }
 
-fn export_document(settings: ExportSettings, markdown: String, pdf: bool) -> Result<(), String> {
+fn export_document(settings: ExportSettings, markdown: String, target: ExportTarget) -> Result<(), String> {
     let ExportSettings {
         html_cmd,
         pdf_cmd,
+        docx_cmd,
+        odt_cmd,
         pandoc,
         weasyprint,
-        theme_dir,
+        theme_dirs,
         theme_name,
         page_size,
         margin,
         output_path,
+        base_dir,
     } = settings;
 
     // The folder is deleted when `temp_dir` goes out of scope, on success or failure.
     let temp_dir = TempDir::create("maid")?;
     let temp = temp_dir.path().to_path_buf();
     let md_path = temp.join("export.md");
-    let html_path = if pdf {
+    fs::write(&md_path, markdown).map_err(|e| e.to_string())?;
+    let resource_path = base_dir.unwrap_or_else(|| temp.display().to_string());
+
+    // Word and ODT are one Pandoc command each. They do not use the page CSS or theme.
+    if matches!(target, ExportTarget::Docx | ExportTarget::Odt) {
+        let command = match target {
+            ExportTarget::Docx => docx_cmd,
+            ExportTarget::Odt => odt_cmd,
+            _ => unreachable!(),
+        };
+        let vars = vec![
+            ("pandoc", pandoc),
+            ("weasyprint", weasyprint),
+            ("input", md_path.display().to_string()),
+            ("output", output_path),
+            ("html", String::new()),
+            ("page_css", String::new()),
+            ("theme_css", String::new()),
+            ("page_size", page_size),
+            ("margin", margin),
+            ("resource_path", resource_path),
+        ];
+        return run_export_command(&command, &vars, None);
+    }
+
+    let html_path = if matches!(target, ExportTarget::Pdf) {
         temp.join("export.html")
     } else {
         PathBuf::from(&output_path)
     };
     let page_css = temp.join("page.css");
-    fs::write(&md_path, markdown).map_err(|e| e.to_string())?;
     fs::write(
         &page_css,
         format!("@page {{ size: {page_size}; margin: {margin}; }}\nbody {{ font-family: serif; }}\n"),
@@ -295,7 +361,7 @@ fn export_document(settings: ExportSettings, markdown: String, pdf: bool) -> Res
     .map_err(|e| e.to_string())?;
 
     let theme_css = match theme_name.as_deref() {
-        Some(name) => Some(config::resolve_theme_file(&theme_dir, name)?),
+        Some(name) => Some(config::resolve_theme_file(&theme_dirs, name)?),
         None => None,
     };
 
@@ -310,6 +376,7 @@ fn export_document(settings: ExportSettings, markdown: String, pdf: bool) -> Res
         ("theme_css", theme_css.as_ref().map(|p| p.display().to_string()).unwrap_or_default()),
         ("page_size", page_size),
         ("margin", margin),
+        ("resource_path", resource_path),
     ];
     run_export_command(&html_cmd, &vars, theme_css.as_deref())?;
     if let Some(path) = theme_css.as_deref() {
@@ -318,7 +385,7 @@ fn export_document(settings: ExportSettings, markdown: String, pdf: bool) -> Res
         embed_theme_css(&html_path, &css)?;
     }
 
-    if pdf {
+    if matches!(target, ExportTarget::Pdf) {
         if let Some(slot) = vars.iter_mut().find(|(key, _)| *key == "output") {
             slot.1 = output_path;
         }
@@ -453,19 +520,27 @@ pub fn save_config(state: tauri::State<SharedState>, yaml: String) -> Result<(),
     let mut guard = state.lock().expect("state");
     guard.config = parsed;
     guard.config_yaml = yaml;
-    guard.themes = config::list_theme_names(&guard.config.theme_dir);
+    guard.themes = config::theme_groups(&config::theme_dirs(&guard.config.theme_dir));
     Ok(())
 }
 
 #[tauri::command]
 pub fn list_themes(state: tauri::State<SharedState>) -> Vec<String> {
-    state.lock().expect("state").themes.clone()
+    state
+        .lock()
+        .expect("state")
+        .themes
+        .iter()
+        .flatten()
+        .cloned()
+        .collect()
 }
 
 #[tauri::command]
 pub fn read_theme(state: tauri::State<SharedState>, name: String) -> Result<String, String> {
     let guard = state.lock().expect("state");
-    let path = config::resolve_theme_file(&guard.config.theme_dir, &name)?;
+    let dirs = config::theme_dirs(&guard.config.theme_dir);
+    let path = config::resolve_theme_file(&dirs, &name)?;
     fs::read_to_string(path).map_err(|e| e.to_string())
 }
 

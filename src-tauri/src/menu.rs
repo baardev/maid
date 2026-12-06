@@ -31,6 +31,25 @@ pub fn handle(app: &AppHandle, id: &str) {
         }
         return;
     }
+    if id == "file-auto-reload" {
+        let enabled = {
+            let state = app.state::<SharedState>();
+            let mut guard = state.lock().expect("state");
+            guard.auto_reload = !guard.auto_reload;
+            guard.auto_reload
+        };
+        let _ = install(app);
+        emit(
+            app,
+            MenuAction {
+                id: "file-auto-reload".into(),
+                path: None,
+                content: Some(if enabled { "1".into() } else { "0".into() }),
+                css: None,
+            },
+        );
+        return;
+    }
     if id == "file-open" {
         let app = app.clone();
         crate::commands::with_open_filters(app.dialog().file().set_title("Open")).pick_file(
@@ -218,10 +237,11 @@ fn apply_theme(app: &AppHandle, index: usize) {
     let (name, css) = {
         let state = app.state::<SharedState>();
         let guard = state.lock().expect("state");
-        let Some(name) = guard.themes.get(index).cloned() else {
+        let Some(name) = guard.themes.iter().flatten().nth(index).cloned() else {
             return;
         };
-        match config::resolve_theme_file(&guard.config.theme_dir, &name) {
+        let dirs = config::theme_dirs(&guard.config.theme_dir);
+        match config::resolve_theme_file(&dirs, &name) {
             Ok(path) => match fs::read_to_string(&path) {
                 Ok(css) => (name, css),
                 Err(err) => {
@@ -301,7 +321,7 @@ fn file_path(file: Option<tauri_plugin_dialog::FilePath>) -> Option<PathBuf> {
 }
 
 fn build(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
-    let (recent, themes, active, ai, default_model) = {
+    let (recent, themes, active, ai, default_model, auto_reload) = {
         let state = app.state::<SharedState>();
         let guard = state.lock().expect("state");
         (
@@ -310,6 +330,7 @@ fn build(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
             guard.active_theme.clone(),
             guard.config.ai_commands.clone(),
             guard.config.openrouter.default_primary_model.clone(),
+            guard.auto_reload,
         )
     };
 
@@ -319,8 +340,19 @@ fn build(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
     let open_item = item(app, "file-open", "Open…", Some("CmdOrCtrl+O"))?;
     let save_item = item(app, "file-save", "Save", Some("CmdOrCtrl+S"))?;
     let save_as = item(app, "file-save-as", "Save As…", Some("CmdOrCtrl+Shift+S"))?;
+    let auto_reload_item = CheckMenuItem::with_id(
+        app,
+        "file-auto-reload",
+        "Auto-Reload",
+        true,
+        auto_reload,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
     let export_html = item(app, "file-export-html", "Export to HTML…", None)?;
     let export_pdf = item(app, "file-export-pdf", "Export to PDF…", None)?;
+    let export_docx = item(app, "file-export-docx", "Export to Word…", None)?;
+    let export_odt = item(app, "file-export-odt", "Export to ODT…", None)?;
     let edit_config = item(app, "file-edit-config", "Edit config.yaml…", None)?;
     let ai_log = item(app, "file-ai-log", "View AI Log…", None)?;
     let vite_log = item(app, "file-vite-log", "View Vite Log…", None)?;
@@ -340,8 +372,11 @@ fn build(app: &AppHandle) -> Result<Menu<tauri::Wry>, String> {
             &sep,
             &save_item,
             &save_as,
+            &auto_reload_item,
             &export_html,
             &export_pdf,
+            &export_docx,
+            &export_odt,
             &sep2,
             &edit_config,
             &ai_log,
@@ -431,25 +466,42 @@ fn recent_menu(app: &AppHandle, recent: &[PathBuf]) -> Result<Submenu<tauri::Wry
 
 fn theme_menu(
     app: &AppHandle,
-    themes: &[String],
+    groups: &[Vec<String>],
     active: Option<&str>,
 ) -> Result<Submenu<tauri::Wry>, String> {
-    if themes.is_empty() {
+    if groups.iter().all(|group| group.is_empty()) {
         let empty = MenuItem::with_id(app, "theme-empty", "No CSS themes found", false, None::<&str>)
             .map_err(|e| e.to_string())?;
         return Submenu::with_items(app, "&Theme", true, &[&empty]).map_err(|e| e.to_string());
     }
-    let mut items = Vec::new();
-    for (index, name) in themes.iter().enumerate() {
-        let checked = active == Some(name.as_str());
-        items.push(
-            CheckMenuItem::with_id(app, format!("theme-{index}"), name, true, checked, None::<&str>)
-                .map_err(|e| e.to_string())?,
-        );
+    // One list in folder order, with a separator between folders. The menu id
+    // counts every theme from the top, and `apply_theme` flattens the groups
+    // with the same counting.
+    let mut items: Vec<Box<dyn IsMenuItem<_>>> = Vec::new();
+    let mut index = 0;
+    for (group_index, group) in groups.iter().enumerate() {
+        if group_index > 0 {
+            let sep = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
+            items.push(Box::new(sep));
+        }
+        for name in group {
+            let checked = active == Some(name.as_str());
+            let item = CheckMenuItem::with_id(
+                app,
+                format!("theme-{index}"),
+                name,
+                true,
+                checked,
+                None::<&str>,
+            )
+            .map_err(|e| e.to_string())?;
+            items.push(Box::new(item));
+            index += 1;
+        }
     }
     let refs = items
         .iter()
-        .map(|item| item as &dyn IsMenuItem<_>)
+        .map(|item| item.as_ref() as &dyn IsMenuItem<_>)
         .collect::<Vec<_>>();
     Submenu::with_items(app, "&Theme", true, &refs).map_err(|e| e.to_string())
 }

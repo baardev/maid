@@ -14,6 +14,8 @@
     "allow-push-recent-file",
     "allow-export-pdf",
     "allow-export-html",
+    "allow-export-docx",
+    "allow-export-odt",
     "allow-load-config",
     "allow-save-config",
     "allow-list-themes",

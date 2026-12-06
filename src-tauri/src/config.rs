@@ -143,6 +143,10 @@ pub struct ExportConfig {
     pub html: String,
     #[serde(default = "default_pdf_command")]
     pub pdf: String,
+    #[serde(default = "default_docx_command")]
+    pub docx: String,
+    #[serde(default = "default_odt_command")]
+    pub odt: String,
 }
 
 impl Default for ExportConfig {
@@ -150,6 +154,8 @@ impl Default for ExportConfig {
         Self {
             html: default_html_command(),
             pdf: default_pdf_command(),
+            docx: default_docx_command(),
+            odt: default_odt_command(),
         }
     }
 }
@@ -160,6 +166,22 @@ pub fn default_html_command() -> String {
 
 pub fn default_pdf_command() -> String {
     "{weasyprint} {html} {output}".into()
+}
+
+/// Markdown extensions shared by every Pandoc export.
+const PANDOC_FROM: &str =
+    "markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout";
+
+pub fn default_docx_command() -> String {
+    format!(
+        "{{pandoc}} -f {PANDOC_FROM} --resource-path={{resource_path}} -t docx -o {{output}} {{input}}"
+    )
+}
+
+pub fn default_odt_command() -> String {
+    format!(
+        "{{pandoc}} -f {PANDOC_FROM} --resource-path={{resource_path}} -t odt -o {{output}} {{input}}"
+    )
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -312,7 +334,10 @@ fn default_ai_commands() -> Vec<AiCommand> {
 }
 
 const DEFAULT_YAML: &str = r#"# Maid settings. Restart the app after editing this file.
-# Folder of extra .css themes. Leave it empty to use only the bundled themes.
+# Folders of extra .css themes, separated by ; or , . Empty loads only the
+# bundled themes. A name with no leading folder is read from this config
+# folder, and ~ is the home directory. A file in an earlier folder wins over
+# a file of the same name in a later one.
 theme_dir: ""
 default_theme: ""
 # Page edges. Lengths use CSS units such as in, cm, px, or rem.
@@ -327,11 +352,14 @@ pdf:
   page_size: A4
   margin: 2cm
 # Tokens: {pandoc} {weasyprint} {input} {output} {html} {page_css}
-# {theme_css} {theme_css_arg} {page_size} {margin}
+# {theme_css} {theme_css_arg} {page_size} {margin} {resource_path}
 # HTML export runs export.html. PDF runs export.html into a temp file, then export.pdf.
+# Word export runs export.docx. ODT export runs export.odt.
 export:
   html: "{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout -t html5 --standalone --embed-resources --mathml --css {page_css} {theme_css_arg} -o {output} {input}"
   pdf: "{weasyprint} {html} {output}"
+  docx: "{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout --resource-path={resource_path} -t docx -o {output} {input}"
+  odt: "{pandoc} -f markdown+tex_math_dollars+footnotes+task_lists+pipe_tables+strikeout --resource-path={resource_path} -t odt -o {output} {input}"
 # Paste one of these ids into default_primary_model, default_secondary_model,
 # or a command's model field.
 # Prices are USD per 1M tokens, input / output, checked 2026-11-28.
@@ -424,18 +452,66 @@ ai_commands:
 /// Name of the variable that moves Maid's settings to another folder.
 const CONFIG_DIR_VAR: &str = "MAID_CONFIG_DIR";
 
+/// How many parent folders above the Maid binary to search for a project
+/// `config/` folder. The release binary sits at `src-tauri/target/release/maid`,
+/// three levels below the project root.
+const PROJECT_SEARCH_DEPTH: usize = 6;
+
 /// The folder that holds `config.yaml`, `.env`, the AI log, and the recent-files
-/// list. `MAID_CONFIG_DIR` names it, which `maid.sh` sets to the project's
-/// `config` folder. Without it the folder is `~/.config/Maid`.
+/// list. Always a project-local `config/` folder — never `~/.config/Maid`.
+/// Chosen in this order:
+/// 1. `MAID_CONFIG_DIR`, when set (what `maid.sh` does)
+/// 2. a `config/` folder found by walking up from the Maid binary
+/// 3. `config/` next to the binary itself (created on first use)
+///
+/// The working directory when Maid was launched does not matter. Paths are
+/// taken from the environment or from the binary's location, not from cwd.
 pub fn config_dir() -> PathBuf {
     folder_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref())
-        .unwrap_or_else(|| base_dir().config_dir().join("Maid"))
+        .or_else(config_dir_beside_binary)
+        .unwrap_or_else(config_dir_next_to_binary)
 }
 
 /// The folder named by the variable's value, or none when it is unset or blank.
 fn folder_from(value: Option<&str>) -> Option<PathBuf> {
     let value = value.map(str::trim).filter(|value| !value.is_empty())?;
     Some(expand_home(value))
+}
+
+/// Walk up from the running binary looking for a project `config/` folder.
+/// That lets a moved copy of Maid keep using its own settings without
+/// `MAID_CONFIG_DIR`, as long as the binary still sits somewhere under the
+/// project tree (the usual `src-tauri/target/.../maid` layout).
+fn config_dir_beside_binary() -> Option<PathBuf> {
+    config_dir_near(&std::env::current_exe().ok()?)
+}
+
+fn config_dir_near(exe: &Path) -> Option<PathBuf> {
+    let mut dir = exe.parent()?.to_path_buf();
+    for _ in 0..PROJECT_SEARCH_DEPTH {
+        let candidate = dir.join("config");
+        if is_project_config_dir(&candidate) {
+            return Some(candidate);
+        }
+        if !dir.pop() {
+            break;
+        }
+    }
+    None
+}
+
+/// A project config folder has `config.yaml` or the committed example file.
+fn is_project_config_dir(dir: &Path) -> bool {
+    dir.is_dir()
+        && (dir.join("config.yaml").is_file() || dir.join("config.example.yaml").is_file())
+}
+
+/// Last resort when the binary is not under a project tree: `config/` beside it.
+fn config_dir_next_to_binary() -> PathBuf {
+    match std::env::current_exe().ok().as_ref().and_then(|exe| exe.parent()) {
+        Some(parent) => parent.join("config"),
+        None => PathBuf::from("config"),
+    }
 }
 
 pub fn config_path() -> PathBuf {
@@ -491,18 +567,15 @@ fn unquote(value: &str) -> String {
     value.to_string()
 }
 
-/// Where the recent-files list is kept. It joins the other files when
-/// `MAID_CONFIG_DIR` is set, and otherwise uses `~/.local/share/Maid`.
+/// Where the recent-files list is kept: the same project-local `config/` folder.
 pub fn data_dir() -> PathBuf {
-    folder_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref())
-        .unwrap_or_else(|| base_dir().data_dir().join("Maid"))
+    config_dir()
 }
 
 /// The log `maid.sh --dev` keeps for the Vite dev server. It sits in the project
-/// folder, one level above the config folder, so it is known only when
-/// `MAID_CONFIG_DIR` is set.
+/// folder, one level above the config folder.
 pub fn vite_log_path() -> Option<PathBuf> {
-    vite_log_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref())
+    Some(config_dir().parent()?.join(".maid-vite.log"))
 }
 
 fn vite_log_from(value: Option<&str>) -> Option<PathBuf> {
@@ -532,15 +605,12 @@ pub fn load_config() -> Result<(Config, String), String> {
 }
 
 /// Color themes shipped with Maid. A file of the same name in `theme_dir` wins.
-/// When the config folder sits in the project, the `themes` folder beside it
-/// is used, so a moved project still finds its themes. Otherwise the folder
-/// recorded at build time is used.
+/// Prefers the `themes/` folder beside the project's config folder, so a moved
+/// copy of Maid still finds them. Falls back to the path recorded at build time.
 pub fn bundled_theme_dir() -> PathBuf {
-    if let Some(dir) = folder_from(std::env::var(CONFIG_DIR_VAR).ok().as_deref()) {
-        let beside = dir.join("..").join("themes");
-        if beside.is_dir() {
-            return beside;
-        }
+    let beside = config_dir().join("..").join("themes");
+    if beside.is_dir() {
+        return beside;
     }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../themes")
 }
@@ -566,46 +636,71 @@ pub fn list_css(theme_dir: &str) -> Vec<String> {
     names
 }
 
-/// Themes from `theme_dir`, plus the bundled color themes whose names are not already there.
-pub fn list_theme_names(theme_dir: &str) -> Vec<String> {
-    let mut names = list_css(theme_dir);
-    let bundled = bundled_theme_dir();
-    for name in list_css(&bundled.to_string_lossy()) {
-        if names
-            .iter()
-            .any(|existing| existing.eq_ignore_ascii_case(&name))
-        {
-            continue;
-        }
-        names.push(name);
-    }
-    names.sort();
-    names
+/// Folders of extra `.css` themes, separated by `;` or `,`. A path with no
+/// folder in front of it is read from the config folder, and `~` is the home
+/// directory. Blank entries are skipped.
+pub fn theme_dirs(setting: &str) -> Vec<PathBuf> {
+    setting
+        .split([';', ','])
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(resolve_config_path)
+        .collect()
 }
 
-fn theme_file_in(dir: &str, name: &str) -> Option<PathBuf> {
-    if dir.trim().is_empty() {
-        return None;
+/// Add the `.css` names of one folder to `groups`, skipping names already
+/// collected from an earlier folder. A folder with nothing to add makes no group.
+fn push_theme_dir(dir: &Path, groups: &mut Vec<Vec<String>>, seen: &mut Vec<String>) {
+    let mut names = Vec::new();
+    for name in list_css(&dir.to_string_lossy()) {
+        if seen.iter().any(|existing| existing.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        seen.push(name.clone());
+        names.push(name);
     }
-    let direct = Path::new(dir).join(name);
+    if !names.is_empty() {
+        groups.push(names);
+    }
+}
+
+/// Themes grouped by folder, in the order the folders are listed, with the
+/// bundled color themes as the last group. A file name from an earlier folder
+/// hides a file of the same name in a later one.
+pub fn theme_groups(dirs: &[PathBuf]) -> Vec<Vec<String>> {
+    let mut groups = Vec::new();
+    let mut seen = Vec::new();
+    for dir in dirs {
+        push_theme_dir(dir, &mut groups, &mut seen);
+    }
+    push_theme_dir(&bundled_theme_dir(), &mut groups, &mut seen);
+    groups
+}
+
+fn theme_file_in(dir: &Path, name: &str) -> Option<PathBuf> {
+    let direct = dir.join(name);
     if direct.is_file() {
         return Some(direct);
     }
-    let with_ext = Path::new(dir).join(format!("{name}.css"));
+    let with_ext = dir.join(format!("{name}.css"));
     if with_ext.is_file() {
         return Some(with_ext);
     }
     None
 }
 
-pub fn resolve_theme_file(theme_dir: &str, name: &str) -> Result<PathBuf, String> {
+/// Find a theme by name, folder by folder in the listed order, then the
+/// bundled color themes.
+pub fn resolve_theme_file(dirs: &[PathBuf], name: &str) -> Result<PathBuf, String> {
     if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
         return Err("invalid theme name".into());
     }
-    if let Some(path) = theme_file_in(theme_dir, name) {
-        return Ok(path);
+    for dir in dirs {
+        if let Some(path) = theme_file_in(dir, name) {
+            return Ok(path);
+        }
     }
-    if let Some(path) = theme_file_in(&bundled_theme_dir().to_string_lossy(), name) {
+    if let Some(path) = theme_file_in(&bundled_theme_dir(), name) {
         return Ok(path);
     }
     Err(format!("theme not found: {name}"))
@@ -650,6 +745,27 @@ mod tests {
     }
 
     #[test]
+    fn a_config_folder_above_the_binary_is_found() {
+        let root = std::env::temp_dir().join(format!("maid-proj-{}", std::process::id()));
+        let config = root.join("config");
+        let exe_dir = root.join("src-tauri").join("target").join("release");
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::create_dir_all(&exe_dir).unwrap();
+        std::fs::write(config.join("config.example.yaml"), "theme_dir: \"\"\n").unwrap();
+        let exe = exe_dir.join("maid");
+        std::fs::write(&exe, "").unwrap();
+        assert_eq!(super::config_dir_near(&exe), Some(config.clone()));
+        // Under the project tree, a binary still finds that same config folder.
+        assert_eq!(super::config_dir_near(&root.join("elsewhere").join("maid")), Some(config));
+        // Outside the project tree, there is nothing to find.
+        let outside = std::env::temp_dir().join(format!("maid-outside-{}", std::process::id()));
+        std::fs::create_dir_all(&outside).unwrap();
+        assert_eq!(super::config_dir_near(&outside.join("maid")), None);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside);
+    }
+
+    #[test]
     fn a_bare_file_name_is_kept_in_the_config_folder() {
         let dir = Path::new("/srv/maid/config");
         assert_eq!(super::resolve_in(dir, Path::new("ai_log.csv")), PathBuf::from("/srv/maid/config/ai_log.csv"));
@@ -658,7 +774,7 @@ mod tests {
 
     #[test]
     fn an_empty_theme_folder_finds_nothing() {
-        assert_eq!(super::theme_file_in("", "night.css"), None);
+        assert_eq!(super::theme_file_in(Path::new("/no/such/theme/dir"), "night.css"), None);
     }
 
     #[test]
@@ -686,6 +802,16 @@ mod tests {
     }
 
     #[test]
+    fn office_export_commands_default_to_pandoc() {
+        let cfg: super::Config = serde_yaml::from_str("theme_dir: /tmp\n").unwrap();
+        assert!(cfg.export.docx.contains("-t docx"));
+        assert!(cfg.export.docx.contains("{resource_path}"));
+        assert!(cfg.export.odt.contains("-t odt"));
+        assert_eq!(cfg.export.docx, super::default_docx_command());
+        assert_eq!(cfg.export.odt, super::default_odt_command());
+    }
+
+    #[test]
     fn editor_margins_default_to_30px() {
         let cfg: super::Config = serde_yaml::from_str("theme_dir: /tmp\n").unwrap();
         assert_eq!(cfg.editor.margin_left, "30px");
@@ -707,10 +833,11 @@ mod tests {
 
     #[test]
     fn bundled_color_themes_are_listed() {
-        let names = super::list_theme_names("/no/such/theme/dir");
-        assert!(names.iter().any(|name| name == "night.css"));
-        assert!(names.iter().any(|name| name == "parchment.css"));
-        let path = super::resolve_theme_file("/no/such/theme/dir", "night.css").unwrap();
+        let groups = super::theme_groups(&[]);
+        let names: Vec<&String> = groups.iter().flatten().collect();
+        assert!(names.iter().any(|name| *name == "night.css"));
+        assert!(names.iter().any(|name| *name == "parchment.css"));
+        let path = super::resolve_theme_file(&[], "night.css").unwrap();
         assert!(path.ends_with("themes/night.css"));
     }
 
@@ -719,11 +846,51 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("maid-themes-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("night.css"), "body { color: red; }").unwrap();
-        let names = super::list_theme_names(&dir.to_string_lossy());
-        assert_eq!(names.iter().filter(|name| *name == "night.css").count(), 1);
-        let path = super::resolve_theme_file(&dir.to_string_lossy(), "night.css").unwrap();
+        let groups = super::theme_groups(&[dir.clone()]);
+        assert_eq!(
+            groups
+                .iter()
+                .flatten()
+                .filter(|name| *name == "night.css")
+                .count(),
+            1
+        );
+        let path = super::resolve_theme_file(&[dir.clone()], "night.css").unwrap();
         assert_eq!(path, dir.join("night.css"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn theme_folders_are_listed_in_order_one_group_each() {
+        let first = std::env::temp_dir().join(format!("maid-themes-a-{}", std::process::id()));
+        let second = std::env::temp_dir().join(format!("maid-themes-b-{}", std::process::id()));
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        std::fs::write(first.join("alpha.css"), "").unwrap();
+        std::fs::write(first.join("beta.css"), "").unwrap();
+        // Same name as a file in the first folder: the first folder wins.
+        std::fs::write(second.join("beta.css"), "").unwrap();
+        std::fs::write(second.join("gamma.css"), "").unwrap();
+        let groups = super::theme_groups(&[first.clone(), second.clone()]);
+        // Two configured folders, then the bundled themes as the last group.
+        assert_eq!(groups.len(), 3);
+        assert_eq!(groups[0], vec!["alpha.css".to_string(), "beta.css".to_string()]);
+        assert_eq!(groups[1], vec!["gamma.css".to_string()]);
+        assert!(groups[2].iter().any(|name| name == "night.css"));
+        let path = super::resolve_theme_file(&[first.clone(), second.clone()], "beta.css").unwrap();
+        assert_eq!(path, first.join("beta.css"));
+        let _ = std::fs::remove_dir_all(&first);
+        let _ = std::fs::remove_dir_all(&second);
+    }
+
+    #[test]
+    fn the_theme_setting_holds_several_folders() {
+        let dirs = super::theme_dirs(" ~/one ;, /tmp/two ,, ");
+        assert_eq!(dirs.len(), 2);
+        assert!(dirs[0].ends_with("one"));
+        assert_eq!(dirs[1], PathBuf::from("/tmp/two"));
+        assert!(super::theme_dirs("").is_empty());
+        assert!(super::theme_dirs("  ;  ").is_empty());
     }
 
     #[test]

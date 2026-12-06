@@ -1,2 +1,5 @@
 #!/bin/bash
-npm run tauri dev
+# Same settings folder as maid.sh: the project's config/, not ~/.config/Maid.
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export MAID_CONFIG_DIR="${MAID_CONFIG_DIR:-$root/config}"
+exec npm run tauri dev

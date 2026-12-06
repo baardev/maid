@@ -16,6 +16,8 @@ export interface PdfExportOptions {
   pageSize?: string
   /** Margins in CSS units, e.g. "2cm". */
   margin?: string
+  /** Directory of the open document. Pandoc searches it for pictures. */
+  baseDir?: string
 }
 
 export interface AiRunRequest {
@@ -92,7 +94,7 @@ export interface HostBridge {
   openFileDialog(options?: OpenDialogOptions): Promise<string | null>
   saveFileDialog(
     defaultName: string,
-    kind?: 'markdown' | 'pdf' | 'html',
+    kind?: 'markdown' | 'pdf' | 'html' | 'docx' | 'odt',
     directory?: string,
   ): Promise<string | null>
   /** Recently opened files, most recent first. Host persists this list. */
@@ -102,6 +104,10 @@ export interface HostBridge {
   // -- Export ---------------------------------------------------------------
   exportPdf(markdown: string, options: PdfExportOptions): Promise<void>
   exportHtml(markdown: string, options: PdfExportOptions): Promise<void>
+  /** Word `.docx`, via the `export.docx` command. */
+  exportDocx(markdown: string, options: PdfExportOptions): Promise<void>
+  /** OpenDocument `.odt`, via the `export.odt` command. */
+  exportOdt(markdown: string, options: PdfExportOptions): Promise<void>
 
   // -- Configuration --------------------------------------------------------
   /** Load the YAML config as raw text; frontend parses/validates it. */

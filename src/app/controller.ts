@@ -13,6 +13,24 @@ import { onZoom, zoomBy } from './zoom'
 import postStyle from '../styles/post-style.css?inline'
 
 const EMPTY_DOC = ''
+/** How often Auto-Reload reads the open file. */
+const RELOAD_INTERVAL_MS = 400
+
+/**
+ * What to do with a fresh read of the open file.
+ * The first read after watching starts is only a baseline, so turning the
+ * option on does not replace the document. A later read that differs from
+ * both that baseline and the editor is loaded.
+ */
+export function reloadDecision(
+  baseline: string | null,
+  disk: string,
+  editor: string,
+): 'baseline' | 'load' | 'keep' {
+  if (baseline == null) return 'baseline'
+  if (disk === baseline || disk === editor) return 'keep'
+  return 'load'
+}
 
 export async function startSession(bridge: HostBridge, maidEditor: MaidEditor): Promise<void> {
   const session = new Session(bridge, maidEditor)
@@ -95,6 +113,12 @@ class Session {
   private saved = ''
   private current = ''
   private dirty = false
+  private autoReload = false
+  /** Last text read from the open file. Null until the first read after watching starts. */
+  private disk: string | null = null
+  private reloadTimer: number | null = null
+  /** Bumped when the watched file changes, so a read already in flight is ignored. */
+  private reloadTicket = 0
   private status: StatusBar
 
   constructor(
@@ -144,6 +168,7 @@ class Session {
       this.path = action.path ?? null
       this.maidEditor.setMarkdown(action.content)
       this.markSaved(this.maidEditor.getMarkdown())
+      this.watchDisk()
       return
     }
     if (action.id === 'file-new') {
@@ -151,6 +176,12 @@ class Session {
       this.path = null
       this.maidEditor.setMarkdown(EMPTY_DOC)
       this.markSaved(this.maidEditor.getMarkdown())
+      this.watchDisk()
+      return
+    }
+    if (action.id === 'file-auto-reload') {
+      this.autoReload = action.content !== '0'
+      this.watchDisk()
       return
     }
     if (action.id === 'file-save') {
@@ -167,6 +198,14 @@ class Session {
     }
     if (action.id === 'file-export-pdf') {
       await this.exportPdf()
+      return
+    }
+    if (action.id === 'file-export-docx') {
+      await this.exportAs('docx')
+      return
+    }
+    if (action.id === 'file-export-odt') {
+      await this.exportAs('odt')
       return
     }
     if (action.id === 'view-zoom-in') {
@@ -288,16 +327,63 @@ class Session {
 
   private async save(saveAs: boolean): Promise<void> {
     let path = this.path
-    if (saveAs || !path) {
+    const pathChanged = saveAs || !path
+    if (pathChanged) {
       const suggested = path?.split('/').pop() ?? 'untitled.md'
-      path = await this.bridge.saveFileDialog(suggested)
-      if (!path) return
-      this.path = path
+      const chosen = await this.bridge.saveFileDialog(suggested)
+      if (!chosen) return
+      path = chosen
+      this.path = chosen
     }
+    if (!path) return
     const markdown = this.maidEditor.getMarkdown()
     await this.bridge.writeFile(path, markdown)
     await this.bridge.pushRecentFile(path)
+    // Drop a read that started before this write, so it cannot load the old text back.
+    this.reloadTicket += 1
+    this.disk = markdown
     this.markSaved(markdown)
+    if (pathChanged) this.watchDisk()
+  }
+
+  /** Start or stop reading the open file. A save of our own is not a reload. */
+  private watchDisk() {
+    if (this.reloadTimer != null) {
+      window.clearInterval(this.reloadTimer)
+      this.reloadTimer = null
+    }
+    this.reloadTicket += 1
+    this.disk = null
+    if (!this.autoReload || !this.path) return
+    const ticket = this.reloadTicket
+    const path = this.path
+    void this.bridge.readFile(path).then(
+      (text) => {
+        if (ticket === this.reloadTicket && this.path === path) this.disk = text
+      },
+      () => {},
+    )
+    this.reloadTimer = window.setInterval(() => {
+      void this.reloadFromDisk()
+    }, RELOAD_INTERVAL_MS)
+  }
+
+  private async reloadFromDisk(): Promise<void> {
+    if (!this.autoReload || !this.path) return
+    const ticket = this.reloadTicket
+    const path = this.path
+    let text: string
+    try {
+      text = await this.bridge.readFile(path)
+    } catch {
+      return
+    }
+    if (ticket !== this.reloadTicket || this.path !== path) return
+    const decision = reloadDecision(this.disk, text, this.current)
+    this.disk = text
+    if (decision !== 'load') return
+    this.maidEditor.setMarkdown(text)
+    this.markSaved(this.maidEditor.getMarkdown())
   }
 
   private async exportPdf(): Promise<void> {
@@ -308,22 +394,29 @@ class Session {
     await this.exportAs('html')
   }
 
-  private async exportAs(kind: 'pdf' | 'html'): Promise<void> {
-    const ext = kind === 'pdf' ? '.pdf' : '.html'
-    const label = kind === 'pdf' ? 'PDF' : 'HTML'
+  private async exportAs(kind: 'pdf' | 'html' | 'docx' | 'odt'): Promise<void> {
+    const formats = {
+      pdf: { ext: '.pdf', label: 'PDF' },
+      html: { ext: '.html', label: 'HTML' },
+      docx: { ext: '.docx', label: 'Word' },
+      odt: { ext: '.odt', label: 'ODT' },
+    }
+    const { ext, label } = formats[kind]
     const suggested = (this.path?.split('/').pop() ?? 'untitled.md').replace(/\.md$/i, '') + ext
     const directory = this.path?.includes('/')
       ? this.path.slice(0, this.path.lastIndexOf('/'))
       : undefined
     const outputPath = await this.bridge.saveFileDialog(suggested, kind, directory)
     if (!outputPath) return
-    const options = { outputPath, theme: this.theme || undefined }
+    const options = { outputPath, theme: this.theme || undefined, baseDir: directory }
     const markdown = commentsForExport(this.maidEditor.getMarkdown())
     showExportBusy(label)
     await paintFrame()
     try {
       if (kind === 'pdf') await this.bridge.exportPdf(markdown, options)
-      else await this.bridge.exportHtml(markdown, options)
+      else if (kind === 'html') await this.bridge.exportHtml(markdown, options)
+      else if (kind === 'docx') await this.bridge.exportDocx(markdown, options)
+      else await this.bridge.exportOdt(markdown, options)
       hideExportBusy()
       window.alert(`Saved the ${label} file to ${outputPath}`)
       await this.bridge.focusWindow()

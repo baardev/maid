@@ -60,6 +60,14 @@ export class TestBridge implements HostBridge {
     throw new Error('HTML export requires the desktop host (pandoc)')
   }
 
+  async exportDocx(): Promise<void> {
+    throw new Error('Word export requires the desktop host (pandoc)')
+  }
+
+  async exportOdt(): Promise<void> {
+    throw new Error('ODT export requires the desktop host (pandoc)')
+  }
+
   private yaml = '# Sample settings for the browser test host.\ntheme_dir: ""\nai_log: ai_log.csv\n'
 
   async loadConfig(): Promise<string | null> {

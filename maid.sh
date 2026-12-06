@@ -15,8 +15,8 @@
 # handed to that window. A launch with no file, or with --new, opens
 # another window.
 #
-# Settings are read from ./config (config.yaml, .env, ai_log.csv) unless
-# MAID_CONFIG_DIR names another folder.
+# Settings are always project-local: ./config (config.yaml, .env, ai_log.csv,
+# recent.json). Maid never uses ~/.config/Maid. Override with MAID_CONFIG_DIR.
 
 set -euo pipefail
 
